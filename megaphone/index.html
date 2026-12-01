@@ -138,7 +138,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
         <div class="seg" data-key="clear"><button data-val="on">開</button><button data-val="off">關</button></div></div>
       <div class="set"><div class="t">自動平衡音量<small>說話大小聲差不多，也防止突然爆音</small></div>
         <div class="seg" data-key="comp"><button data-val="on">開</button><button data-val="off">關</button></div></div>
-      <div class="set"><div class="t">手機回音消除（實驗）<small>有些手機開了更不易嘯叫，但聲音可能變小或斷斷續續；預設關，延遲最低</small></div>
+      <div class="set"><div class="t">手機回音消除<small>減少喇叭聲音被手機收進去造成的回音和嘯叫；聲音可能稍小，關掉延遲最低</small></div>
         <div class="seg" data-key="aec"><button data-val="on">開</button><button data-val="off">關</button></div></div>
       <div class="set"><div class="t">自動學習嘯叫<small>記住常嘯叫的頻率和音量，下次一開始就先壓掉。<span id="learnCount"></span>；換到新場地可清除重來</small></div>
         <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end"><div class="seg" data-key="learn"><button data-val="on">開</button><button data-val="off">關</button></div>
@@ -171,7 +171,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
 "use strict";
 const $=id=>document.getElementById(id);
 const LS="mg_cfg";
-const DEF={vol:50,sens:"std",tone:"voice",clear:"on",comp:"on",aec:"off",mic:"",edge:null,learn:"on"};
+const DEF={vol:50,sens:"std",tone:"voice",clear:"on",comp:"on",aec:"on",mic:"",edge:null,learn:"on"};
 let S=Object.assign({},DEF);
 try{Object.assign(S,JSON.parse(localStorage.getItem(LS)||"{}"))}catch(e){}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
