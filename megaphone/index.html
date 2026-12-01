@@ -175,7 +175,8 @@ try{Object.assign(S,JSON.parse(localStorage.getItem(LS)||"{}"))}catch(e){}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
 const LL="mg_learn";
 let L={pts:[],vols:[]};
-try{const o=JSON.parse(localStorage.getItem(LL)||"null"); if(o&&Array.isArray(o.pts)){L=o; if(!Array.isArray(L.vols)) L.vols=[];}}catch(e){}
+try{const o=JSON.parse(localStorage.getItem(LL)||"null"); if(o&&Array.isArray(o.pts)&&o.ver===2){L=o; if(!Array.isArray(L.vols)) L.vols=[];}}catch(e){}
+L.ver=2;   // v2：修正 16kHz 時的誤判，舊紀錄含大量誤判，作廢重學
 
 // ---- 音量對應：0..100 → -24..+24 dB（50 = 0 dB）
 const volDb=v=>-24+v*0.48;
@@ -183,12 +184,12 @@ const dbToLin=d=>Math.pow(10,d/20);
 
 // ---- 防嘯叫參數
 const SENS={
-  std:{pnr:14,hold:200,floor:-64},
-  high:{pnr:11,hold:120,floor:-70},
+  std:{pnr:14,hold:350,floor:-64},
+  high:{pnr:12,hold:200,floor:-70},
   cal:{pnr:11,hold:130,floor:-72}
 };
 const N_NOTCH=12, NOTCH_Q=28, FIRST_CUT=-18, STEP_CUT=-6, MAX_CUT=-36;
-const FFT=4096;
+let FFT=4096;   // 依取樣率調整，讓分析窗約 64–85 毫秒（窗太長會把講話也誤認成持續的嘯叫）
 
 let ctx=null, stream=null, src=null, nodes=null, notches=[], timer=0, raf=0, wake=null;
 let volLogged=false, sessStart=0, running=false, tracks=[], howlUntil=0, recentHits=[], cal=null;
@@ -262,6 +263,7 @@ function buildChain(){
   n.hp2=c.createBiquadFilter(); n.hp2.type="highpass"; n.hp2.Q.value=0.707;
   n.lp=c.createBiquadFilter(); n.lp.type="lowpass"; n.lp.Q.value=0.707;
   n.comp=c.createDynamicsCompressor();
+  FFT=c.sampleRate>=44100?4096:c.sampleRate>=22050?2048:1024;
   n.an=c.createAnalyser(); n.an.fftSize=FFT; n.an.smoothingTimeConstant=0; n.an.minDecibels=-120; n.an.maxDecibels=0;
   n.vol=c.createGain(); n.vol.gain.value=dbToLin(volDb(S.vol));
   n.duck=c.createGain(); n.duck.gain.value=1;
@@ -331,7 +333,7 @@ async function start(){
     keepAwake();
     listMics();
     checkMicWarn();
-    if(S.learn!=="off"){ const lbl=trackLabel(stream); if(lbl&&L.mic&&L.mic!==lbl&&isPhoneMic(lbl)&&!isPhoneMic(L.mic)){ L={pts:[],vols:[],mic:lbl}; saveL(); clearNotches(); renderLearn(); } L.mic=lbl; saveL(); }
+    if(S.learn!=="off"){ const lbl=trackLabel(stream); if(lbl&&L.mic&&L.mic!==lbl&&isPhoneMic(lbl)&&!isPhoneMic(L.mic)){ L={pts:[],vols:[],mic:lbl,ver:2}; saveL(); clearNotches(); renderLearn(); } L.mic=lbl; saveL(); }
     updateBig();
   }catch(e){
     console.error(e);
@@ -456,6 +458,7 @@ function tick(){
       if(pnr>=P.pnr) cands.push({k,v,pnr});
     }
   }
+  const crowded=cands.length>=4;   // 同時很多峰 → 多半是講話的泛音
   tracks.forEach(t=>t.seen=false);
   for(const c of cands){
     let t=tracks.find(t=>Math.abs(t.k-c.k)<=1);
@@ -469,7 +472,7 @@ function tick(){
     const growing=dur>=90&&t.v-t.v0>=8&&t.pnr>=10;   // 快速變大的單音：嘯叫正在形成
     if(dur<P.hold&&!growing) continue;
     if(t.v<t.vmax-6) continue;           // 正在變小，不是嘯叫
-    if(!cal&&!growing&&looksLikeVoice(t.k,t.v)&&!(dur>P.hold*3&&t.v>-30)) continue;
+    if(!cal&&(crowded||looksLikeVoice(t.k,t.v))&&!(dur>P.hold*4&&t.v>-30)) continue;
     hit(t.k,binHz);
     t.start=now+350; t.vmax=t.v;          // 冷卻
   }
@@ -482,15 +485,23 @@ function tick(){
   const m=$("meter"); m.style.width=(w*100)+"%"; m.style.setProperty("--mw",(w>0?100/w:100)+"%");
   if(now>howlUntil) $("big").classList.remove("howl");
 }
-// 人聲的泛音：在 f/2 或 f/3 也有明顯的峰，就可能是講話或唱歌，不是嘯叫
+// 人聲（講話、唱歌）是一整串泛音：f 的 1/2、1/3、2 倍、3 倍附近也有明顯的峰。
+// 嘯叫通常是單一純音，旁邊沒有這種整數倍的峰。
+function peakAt(k){
+  if(k<14||k>=spec.length-14) return null;
+  const w=Math.max(1,Math.round(k*0.025));
+  let m=-200; for(let j=-w;j<=w;j++) if(spec[k+j]>m) m=spec[k+j];
+  let s=0,c=0; for(let j=w+3;j<=w+11;j++){ if(k-j<1) break; s+=Math.pow(10,spec[k-j]/10)+Math.pow(10,spec[k+j]/10); c+=2; }
+  if(!c) return null;
+  return {v:m,prom:m-10*Math.log10(s/c+1e-30)};
+}
 function looksLikeVoice(k,v){
-  for(const d of [2,3]){
-    const kk=Math.round(k/d); if(kk<3) continue;
-    let m=-200,mi=kk;
-    for(let j=-1;j<=1;j++) if(spec[kk+j]>m){m=spec[kk+j];mi=kk+j}
-    if(m>v-18&&spec[mi]>spec[mi-2]+6&&spec[mi]>spec[mi+2]+6) return true;
+  let n=0;
+  for(const r of [0.5,1/3,2,3]){
+    const pk=peakAt(Math.round(k*r));
+    if(pk&&pk.v>v-26&&pk.prom>=7) n++;
   }
-  return false;
+  return n>=1;
 }
 function hit(k,binHz){
   const a=spec[k-1],b=spec[k],c=spec[k+1];
@@ -601,7 +612,7 @@ $("learnClr").onclick=()=>{
   const b=$("learnClr");
   if(!b.dataset.arm){ b.dataset.arm="1"; b.textContent="再按一次確認"; setTimeout(()=>{delete b.dataset.arm; b.textContent="清除學習";},3000); return; }
   delete b.dataset.arm; b.textContent="清除學習";
-  L={pts:[],vols:[]}; saveL(); sessStart=running?Date.now():0;
+  L={pts:[],vols:[],ver:2}; saveL(); sessStart=running?Date.now():0;
   notches.forEach(o=>{ if(o.learned){ o.cut=0;o.freq=0;o.fixed=false;o.learned=false; if(ctx) o.f.gain.setTargetAtTime(0,ctx.currentTime,0.02);} });
   renderNotches(); renderLearn(); showEdge();
 };
