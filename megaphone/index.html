@@ -80,6 +80,8 @@ select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-
 dialog{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:16px;max-width:480px;width:calc(100% - 32px);padding:18px}
 dialog::backdrop{background:rgba(0,0,0,.6)}
 dialog h2{margin:0 0 10px;font-size:18px}
+.warnBox{background:rgba(242,163,58,.14);border:1px solid rgba(242,163,58,.5);color:#ffc777;border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.55}
+.warnBox b{color:#fff}
 .err{color:#ff8a8d;font-size:14px;text-align:center;line-height:1.5}
 </style>
 </head>
@@ -99,6 +101,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
   </div>
   <div class="status" id="status">手機收音，從藍牙喇叭放出來</div>
   <div class="err" id="err" hidden></div>
+  <div class="warnBox" id="micWarn" hidden></div>
   <div class="meter"><i id="meter"></i></div>
 
   <section class="card">
@@ -302,6 +305,9 @@ async function start(){
   try{
     // iPhone：先開麥克風再建立 AudioContext，避免取樣率不一致造成破音
     stream=await getMic();
+    stream=await preferPhoneMic(stream);
+    // 之前若在通話模式（16kHz）建立的，換回手機麥克風後要重建才會恢復音質
+    if(ctx&&ctx.sampleRate<=16000&&isPhoneMic(trackLabel(stream))){ try{ctx.close()}catch(e){} ctx=null; nodes=null; }
     if(!ctx){
       const AC=window.AudioContext||window.webkitAudioContext;
       ctx=new AC({latencyHint:"interactive"});
@@ -324,6 +330,8 @@ async function start(){
     draw();
     keepAwake();
     listMics();
+    checkMicWarn();
+    if(S.learn!=="off"){ const lbl=trackLabel(stream); if(lbl&&L.mic&&L.mic!==lbl&&isPhoneMic(lbl)&&!isPhoneMic(L.mic)){ L={pts:[],vols:[],mic:lbl}; saveL(); clearNotches(); renderLearn(); } L.mic=lbl; saveL(); }
     updateBig();
   }catch(e){
     console.error(e);
@@ -345,10 +353,40 @@ function connectMic(){
 }
 async function restartMic(){
   if(!running) return;
+  // 換麥克風時整個重來（取樣率可能改變）
+  stopAll();
+  if(ctx){ try{ctx.close()}catch(e){} ctx=null; nodes=null; }
+  await start();
+}
+let phoneMicAvail=true;
+const trackLabel=st=>{const t=st&&st.getAudioTracks()[0]; return t&&t.label||"";};
+// iPhone、iPad 本身的麥克風（中英文名稱都可能）
+const isPhoneMic=l=>/iphone|ipad|built-?in|內建|内建|default|預設/i.test(l||"")&&!/bluetooth|藍牙|airpods|headset/i.test(l||"");
+// iPhone 連上有麥克風的藍牙喇叭時，常自動改用喇叭上的麥克風（通話模式）：
+// 麥克風就在喇叭裡，一定嘯叫，音質也只剩電話等級。沒手動選過麥克風時，自動改用手機的。
+async function preferPhoneMic(st){
+  if(S.mic) return st;
+  const cur=trackLabel(st);
+  if(!cur||isPhoneMic(cur)) return st;
   try{
-    stream&&stream.getTracks().forEach(t=>t.stop());
-    stream=await getMic(); connectMic();
-  }catch(e){ stopAll(); err("麥克風切換失敗："+(e.message||e.name)); }
+    const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="audioinput");
+    const phone=devs.find(d=>isPhoneMic(d.label));
+    phoneMicAvail=!!phone;
+    if(!phone) return st;
+    st.getTracks().forEach(t=>t.stop());
+    const c=micConstraints(); c.audio.deviceId={exact:phone.deviceId};
+    return await navigator.mediaDevices.getUserMedia(c);
+  }catch(e){
+    try{ return await getMic(); }catch(e2){ throw e2; }
+  }
+}
+function checkMicWarn(){
+  const lbl=trackLabel(stream), w=$("micWarn");
+  const bad=(ctx&&ctx.sampleRate<=16000)||(lbl&&!isPhoneMic(lbl));
+  if(!bad||!running){ w.hidden=true; return; }
+  w.hidden=false;
+  w.innerHTML="⚠ 現在收音用的是<b>"+esc(lbl||"藍牙裝置")+"</b>"+(ctx&&ctx.sampleRate<=16000?"（通話模式，音質差）":"")+
+    "。麥克風在喇叭上會一直嘯叫，"+(phoneMicAvail?"請到下面「設定 → 麥克風」改選<b>iPhone 麥克風</b>。":"但這支手機沒有提供改用手機麥克風的選項。可以試試：把喇叭的通話／麥克風功能關掉、重新連線，或換一台沒有麥克風的藍牙喇叭。");
 }
 function stopAll(){
   if(running&&sessStart){ L.minutes=Math.round(((L.minutes||0)+(Date.now()-sessStart)/60000)*10)/10; sessStart=0; saveL(); }
@@ -359,7 +397,7 @@ function stopAll(){
   if(stream){stream.getTracks().forEach(t=>t.stop()); stream=null}
   if(ctx&&ctx.state==="running") ctx.suspend();
   if(wake){wake.release().catch(()=>{}); wake=null}
-  $("meter").style.width="0";
+  $("meter").style.width="0"; $("micWarn").hidden=true;
   status("手機收音，從藍牙喇叭放出來");
   badge("待命");
   updateBig();
@@ -384,8 +422,8 @@ async function listMics(){
     const sel=$("micSel");
     if(devs.length<2){ $("micRow").hidden=true; return; }
     const cur=stream&&stream.getAudioTracks()[0]&&stream.getAudioTracks()[0].getSettings().deviceId;
-    sel.innerHTML=devs.map((d,i)=>'<option value="'+esc(d.deviceId)+'">'+esc(d.label||("麥克風 "+(i+1)))+'</option>').join("");
-    sel.value=S.mic||cur||devs[0].deviceId;
+    sel.innerHTML='<option value="">自動（優先用手機麥克風）</option>'+devs.map((d,i)=>'<option value="'+esc(d.deviceId)+'">'+esc(d.label||("麥克風 "+(i+1)))+'</option>').join("");
+    sel.value=S.mic&&devs.some(d=>d.deviceId===S.mic)?S.mic:"";
     $("micRow").hidden=false;
   }catch(e){}
 }
