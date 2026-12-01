@@ -23,7 +23,6 @@ a.tool span{font-size:14px;color:var(--muted)}
 .top h1{margin:0}
 button{font:inherit;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:12px;cursor:pointer}
 #gear{padding:8px 14px;font-size:15px}
-#fav-h::before{content:"★ ";color:#f2c94c}
 #sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:9}
 #sheet.open{display:flex}
 #sheet .box{background:var(--bg);border:1px solid var(--line);border-bottom:0;border-radius:20px 20px 0 0;width:100%;max-width:560px;max-height:85vh;overflow:auto;
@@ -33,18 +32,32 @@ button{font:inherit;color:var(--fg);background:var(--panel);border:1px solid var
 #sheet .head button{padding:8px 16px;background:var(--accent);border-color:var(--accent)}
 #sheet p{margin:0 0 10px;font-size:13px;color:var(--muted)}
 .row{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
-.row .n{flex:1;font-size:17px}
+.row .n{flex:1;font-size:17px;min-width:0}
 .row.hid .n{color:var(--muted);text-decoration:line-through}
 .row button{padding:8px 12px;font-size:14px;color:var(--muted);white-space:nowrap}
 .row button.on{color:var(--fg);border-color:var(--accent);background:#1d3350}
 .row button.star.on{color:#f2c94c;border-color:#f2c94c;background:#3a3220}
+.row button.ic{width:40px;padding:8px 0;font-size:16px;color:var(--fg)}
+.row button:disabled{opacity:.3}
+#favs{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;padding:7px 14px;border-radius:999px;font-size:15px;color:var(--muted);background:var(--bg)}
+.chip.on{color:#1a1405;background:#f2c94c;border-color:#f2c94c;font-weight:600}
+.pills{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.pills a{display:flex;align-items:center;justify-content:center;text-align:center;min-height:52px;padding:8px;border-radius:12px;background:var(--bg);border:1px solid var(--line);color:var(--fg);text-decoration:none;font-size:16px;font-weight:600}
+.pills a:active{border-color:#f2c94c}
+.empty{font-size:14px;color:var(--muted);padding:4px 2px}
+.sec{font-size:14px;font-weight:600;color:var(--muted);margin:18px 0 8px;letter-spacing:.05em}
+.gname{display:flex;gap:8px;margin:10px 0 4px}
+.gname input{flex:1;min-width:0;font:inherit;font-size:16px;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.gname button{padding:8px 12px;font-size:14px;color:#eb5757}
 </style>
 </head>
 <body>
 <main>
   <div class="top"><h1>我的工具</h1><button id="gear" type="button">⚙ 設定</button></div>
-  <h2 id="fav-h" hidden>我的最愛</h2>
-  <div id="fav" hidden style="display:contents"></div>
+  <section id="favs"><div class="chips" id="chips"></div><div class="pills" id="pills"></div></section>
   <!-- 新工具：加到符合的分類下（或新增 h2 分類），每個分類最新的放最上面 -->
   <h2>上課筆記</h2>
   <a class="tool" href="page-notes/"><b>逐頁筆記</b><span>開啟 PDF 投影片，在每一頁旁邊寫筆記，自動暫存、可多檔切換，寫完輸出成 Word</span></a>
@@ -61,57 +74,101 @@ button{font:inherit;color:var(--fg);background:var(--panel);border:1px solid var
 </main>
 <div id="sheet"><div class="box">
   <div class="head"><b>設定</b><button id="done" type="button">完成</button></div>
-  <p>按「★」放到最上面的我的最愛；按「隱藏」把不常用的收起來，再按一次就恢復。</p>
+  <div class="sec">我的最愛群組</div>
+  <div class="chips" id="schips"></div>
+  <div class="gname"><input id="gname" maxlength="12" aria-label="群組名稱"><button id="gdel" type="button">刪除群組</button></div>
+  <div id="order"></div>
+  <div class="sec">所有工具</div>
+  <p>「☆」加到目前選的群組；「隱藏」把不常用的從下方列表收起來，再按一次就恢復。</p>
   <div id="list"></div>
 </div></div>
 <script>
 (function(){
   var KEY='tools-prefs';
-  var prefs={fav:[],hide:[]};
-  try{var o=JSON.parse(localStorage.getItem(KEY)||'{}');if(Array.isArray(o.fav))prefs.fav=o.fav;if(Array.isArray(o.hide))prefs.hide=o.hide}catch(e){}
+  var prefs={groups:[{name:'開車',items:[]},{name:'旅遊',items:[]}],cur:0,hide:[]};
+  try{
+    var o=JSON.parse(localStorage.getItem(KEY)||'{}');
+    if(Array.isArray(o.groups)&&o.groups.length)prefs.groups=o.groups.filter(function(g){return g&&typeof g.name==='string'&&Array.isArray(g.items)});
+    else if(Array.isArray(o.fav)&&o.fav.length)prefs.groups.unshift({name:'常用',items:o.fav});
+    if(Array.isArray(o.hide))prefs.hide=o.hide;
+    if(typeof o.cur==='number')prefs.cur=o.cur;
+  }catch(e){}
+  if(!prefs.groups.length)prefs.groups=[{name:'開車',items:[]}];
   function save(){try{localStorage.setItem(KEY,JSON.stringify(prefs))}catch(e){}}
-  var cards=[].slice.call(document.querySelectorAll('main > a.tool'));
-  var tools=cards.map(function(a){
+  var tools=[].slice.call(document.querySelectorAll('main > a.tool')).map(function(a){
     var h=a.previousElementSibling;while(h&&h.tagName!=='H2')h=h.previousElementSibling;
     return {id:a.getAttribute('href'),name:a.querySelector('b').textContent,el:a,h2:h};
   });
   var ids=tools.map(function(t){return t.id});
-  prefs.fav=prefs.fav.filter(function(i){return ids.indexOf(i)>=0});
+  function tool(id){return tools[ids.indexOf(id)]}
+  prefs.groups.forEach(function(g){g.items=g.items.filter(function(i){return ids.indexOf(i)>=0})});
   prefs.hide=prefs.hide.filter(function(i){return ids.indexOf(i)>=0});
-  var favBox=document.getElementById('fav'),favH=document.getElementById('fav-h');
-  function render(){
-    favBox.innerHTML='';
-    prefs.fav.forEach(function(id){
-      var t=tools[ids.indexOf(id)];favBox.appendChild(t.el.cloneNode(true));
+  function cur(){if(prefs.cur<0||prefs.cur>=prefs.groups.length)prefs.cur=0;return prefs.groups[prefs.cur]}
+  function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;if(tag==='button')e.type='button';return e}
+  function chips(box,withAdd){
+    box.innerHTML='';
+    prefs.groups.forEach(function(g,i){
+      var c=el('button','chip'+(i===prefs.cur?' on':''),g.name);
+      c.onclick=function(){prefs.cur=i;save();render()};box.appendChild(c);
     });
-    favH.hidden=favBox.hidden=!prefs.fav.length;
+    if(withAdd){
+      var add=el('button','chip','＋ 新增');
+      add.onclick=function(){
+        var n=1,name;do{name='群組'+n++}while(prefs.groups.some(function(g){return g.name===name}));
+        prefs.groups.push({name:name,items:[]});prefs.cur=prefs.groups.length-1;save();render();
+        var inp=document.getElementById('gname');inp.focus();inp.select();
+      };
+      box.appendChild(add);
+    }
+  }
+  function render(){
+    var g=cur();
+    chips(document.getElementById('chips'));
+    var pills=document.getElementById('pills');pills.innerHTML='';
+    g.items.forEach(function(id){var t=tool(id),a=el('a',null,t.name);a.href=t.id;pills.appendChild(a)});
+    if(!g.items.length){var e=el('div','empty','這個群組還沒有工具，到「⚙ 設定」加入');pills.appendChild(e)}
     var shown=new Map();
     tools.forEach(function(t){
-      var off=prefs.fav.indexOf(t.id)>=0||prefs.hide.indexOf(t.id)>=0;
-      t.el.hidden=off;
-      if(t.h2)shown.set(t.h2,(shown.get(t.h2)||false)||!off);
+      var off=prefs.hide.indexOf(t.id)>=0;t.el.hidden=off;
+      if(t.h2)shown.set(t.h2,shown.get(t.h2)||!off);
     });
     shown.forEach(function(v,h){h.hidden=!v});
-    renderList();
+    renderSheet();
   }
-  function toggle(arr,other,id){
-    var i=prefs[arr].indexOf(id);
-    if(i>=0)prefs[arr].splice(i,1);
-    else{prefs[arr].push(id);var j=prefs[other].indexOf(id);if(j>=0)prefs[other].splice(j,1)}
+  var gname=document.getElementById('gname');
+  gname.oninput=function(){var v=gname.value.trim();if(v){cur().name=v;save();chips(document.getElementById('chips'));chips(document.getElementById('schips'),true)}};
+  gname.onblur=function(){gname.value=cur().name};
+  document.getElementById('gdel').onclick=function(){
+    if(prefs.groups.length<=1){prefs.groups[0].items=[]}
+    else{prefs.groups.splice(prefs.cur,1);prefs.cur=Math.max(0,prefs.cur-1)}
     save();render();
-  }
-  var list=document.getElementById('list');
-  function renderList(){
-    list.innerHTML='';
+  };
+  function renderSheet(){
+    var g=cur();
+    chips(document.getElementById('schips'),true);
+    if(document.activeElement!==gname)gname.value=g.name;
+    document.getElementById('gdel').textContent=prefs.groups.length>1?'刪除群組':'清空群組';
+    var order=document.getElementById('order');order.innerHTML='';
+    g.items.forEach(function(id,i){
+      var r=el('div','row');r.appendChild(el('span','n',(i+1)+'. '+tool(id).name));
+      var up=el('button','ic','↑'),dn=el('button','ic','↓'),x=el('button','ic','✕');
+      up.disabled=i===0;dn.disabled=i===g.items.length-1;
+      up.setAttribute('aria-label','上移');dn.setAttribute('aria-label','下移');x.setAttribute('aria-label','移出群組');
+      up.onclick=function(){g.items.splice(i-1,0,g.items.splice(i,1)[0]);save();render()};
+      dn.onclick=function(){g.items.splice(i+1,0,g.items.splice(i,1)[0]);save();render()};
+      x.onclick=function(){g.items.splice(i,1);save();render()};
+      r.appendChild(up);r.appendChild(dn);r.appendChild(x);order.appendChild(r);
+    });
+    if(!g.items.length)order.appendChild(el('div','empty','還沒有工具，在下方按「☆」加入'));
+    var list=document.getElementById('list');list.innerHTML='';
     tools.forEach(function(t){
-      var f=prefs.fav.indexOf(t.id)>=0,hd=prefs.hide.indexOf(t.id)>=0;
-      var r=document.createElement('div');r.className='row'+(hd?' hid':'');
-      var n=document.createElement('span');n.className='n';n.textContent=t.name;
-      var b1=document.createElement('button');b1.type='button';b1.className='star'+(f?' on':'');b1.textContent=f?'★ 最愛':'☆ 最愛';
-      b1.onclick=function(){toggle('fav','hide',t.id)};
-      var b2=document.createElement('button');b2.type='button';b2.className=hd?'on':'';b2.textContent=hd?'已隱藏':'隱藏';
-      b2.onclick=function(){toggle('hide','fav',t.id)};
-      r.appendChild(n);r.appendChild(b1);r.appendChild(b2);list.appendChild(r);
+      var f=g.items.indexOf(t.id)>=0,hd=prefs.hide.indexOf(t.id)>=0;
+      var r=el('div','row'+(hd?' hid':''));r.appendChild(el('span','n',t.name));
+      var b1=el('button','star'+(f?' on':''),f?'★ 已加入':'☆ 加入');
+      b1.onclick=function(){var i=g.items.indexOf(t.id);if(i>=0)g.items.splice(i,1);else g.items.push(t.id);save();render()};
+      var b2=el('button',hd?'on':'',hd?'已隱藏':'隱藏');
+      b2.onclick=function(){var i=prefs.hide.indexOf(t.id);if(i>=0)prefs.hide.splice(i,1);else prefs.hide.push(t.id);save();render()};
+      r.appendChild(b1);r.appendChild(b2);list.appendChild(r);
     });
   }
   var sheet=document.getElementById('sheet');
