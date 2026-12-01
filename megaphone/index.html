@@ -134,6 +134,8 @@ dialog h2{margin:0 0 10px;font-size:18px}
         <div class="seg" data-key="sens"><button data-val="std">標準</button><button data-val="high">高</button></div></div>
       <div class="set"><div class="t">聲音<small>「人聲」切掉低頻和高頻，較清楚也較不易嘯叫</small></div>
         <div class="seg" data-key="tone"><button data-val="voice">人聲</button><button data-val="full">完整</button></div></div>
+      <div class="set"><div class="t">清晰度加強<small>減少悶悶的聲音、讓咬字清楚（iPhone 通話模式時特別有用）</small></div>
+        <div class="seg" data-key="clear"><button data-val="on">開</button><button data-val="off">關</button></div></div>
       <div class="set"><div class="t">自動平衡音量<small>說話大小聲差不多，也防止突然爆音</small></div>
         <div class="seg" data-key="comp"><button data-val="on">開</button><button data-val="off">關</button></div></div>
       <div class="set"><div class="t">手機回音消除（實驗）<small>有些手機開了更不易嘯叫，但聲音可能變小或斷斷續續；預設關，延遲最低</small></div>
@@ -169,7 +171,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
 "use strict";
 const $=id=>document.getElementById(id);
 const LS="mg_cfg";
-const DEF={vol:50,sens:"std",tone:"voice",comp:"on",aec:"off",mic:"",edge:null,learn:"on"};
+const DEF={vol:50,sens:"std",tone:"voice",clear:"on",comp:"on",aec:"off",mic:"",edge:null,learn:"on"};
 let S=Object.assign({},DEF);
 try{Object.assign(S,JSON.parse(localStorage.getItem(LS)||"{}"))}catch(e){}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
@@ -262,6 +264,8 @@ function buildChain(){
   n.hp=c.createBiquadFilter(); n.hp.type="highpass"; n.hp.Q.value=0.707;
   n.hp2=c.createBiquadFilter(); n.hp2.type="highpass"; n.hp2.Q.value=0.707;
   n.lp=c.createBiquadFilter(); n.lp.type="lowpass"; n.lp.Q.value=0.707;
+  n.mud=c.createBiquadFilter(); n.mud.type="peaking"; n.mud.frequency.value=300; n.mud.Q.value=0.8;
+  n.pres=c.createBiquadFilter(); n.pres.type="peaking"; n.pres.Q.value=0.9;
   n.comp=c.createDynamicsCompressor();
   FFT=c.sampleRate>=44100?4096:c.sampleRate>=22050?2048:1024;
   n.an=c.createAnalyser(); n.an.fftSize=FFT; n.an.smoothingTimeConstant=0; n.an.minDecibels=-120; n.an.maxDecibels=0;
@@ -277,7 +281,7 @@ function buildChain(){
   }
   // 串接：mic → 前級 → 高通×2 → 低通 → 陷波×12 → 壓縮 →(分析) → 音量 → 閃避 → 限幅 → 輸出
   let last=n.pre; const link=x=>{last.connect(x); last=x};
-  link(n.hp); link(n.hp2); link(n.lp);
+  link(n.hp); link(n.hp2); link(n.mud); link(n.pres); link(n.lp);
   notches.forEach(o=>link(o.f));
   link(n.comp); n.comp.connect(n.an);
   link(n.vol); link(n.duck); link(n.lim);
@@ -293,7 +297,13 @@ function applyChain(){
   const voice=S.tone==="voice";
   n.hp.frequency.setTargetAtTime(voice?140:70,t,0.02);
   n.hp2.frequency.setTargetAtTime(voice?140:40,t,0.02);
-  n.lp.frequency.setTargetAtTime(voice?7000:Math.min(16000,ctx.sampleRate/2-500),t,0.02);
+  const nyq=ctx.sampleRate/2;
+  n.lp.frequency.setTargetAtTime(voice?Math.min(7000,nyq*0.92):Math.min(16000,nyq-500),t,0.02);
+  // 清晰度：減少 300Hz 的悶、加強 2–3kHz 的咬字（通話模式下特別有用）
+  const clr=S.clear!=="off", narrow=nyq<=8000;
+  n.mud.gain.setTargetAtTime(clr?-4:0,t,0.02);
+  n.pres.frequency.setTargetAtTime(narrow?2400:3000,t,0.02);
+  n.pres.gain.setTargetAtTime(clr?(narrow?8:5):0,t,0.02);
   if(S.comp==="on"){
     n.comp.threshold.value=-34; n.comp.knee.value=12; n.comp.ratio.value=4; n.comp.attack.value=0.004; n.comp.release.value=0.25;
   }else{
