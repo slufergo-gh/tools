@@ -303,7 +303,7 @@ function applyChain(){
   const clr=S.clear!=="off", narrow=nyq<=8000;
   n.mud.gain.setTargetAtTime(clr?-4:0,t,0.02);
   n.pres.frequency.setTargetAtTime(narrow?2400:3000,t,0.02);
-  n.pres.gain.setTargetAtTime(clr?(narrow?8:5):0,t,0.02);
+  n.pres.gain.setTargetAtTime(clr?(narrow?6:4):0,t,0.02);
   if(S.comp==="on"){
     n.comp.threshold.value=-34; n.comp.knee.value=12; n.comp.ratio.value=4; n.comp.attack.value=0.004; n.comp.release.value=0.25;
   }else{
@@ -539,7 +539,12 @@ function hit(k,binHz){
   recentHits.push(now); recentHits=recentHits.filter(x=>now-x<4000);
   if(cal){ cal.onHit(); }
   else{
-    if(n.cut<=MAX_CUT||recentHits.length>=5){
+    const burst=recentHits.filter(x=>now-x<2500).length;
+    if(burst>=3){
+      // 短時間內好幾個頻率接連嘯叫 = 整體音量超過極限，只壓頻率來不及，直接大幅調小
+      setVol(S.vol-12); recentHits=[];
+      badge("已自動調小音量","alert");
+    }else if(n.cut<=MAX_CUT){
       setVol(S.vol-6); recentHits=[];
       badge("已自動調小音量","alert");
     }else badge("已壓制嘯叫","alert");
