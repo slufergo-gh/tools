@@ -56,6 +56,7 @@ canvas{width:100%;height:96px;display:block;border-radius:10px;background:#0b101
 .axis{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:2px;padding:0 2px}
 .notches{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;min-height:28px}
 .notches span{font-size:13px;padding:4px 10px;border-radius:999px;background:rgba(229,72,77,.15);color:#ff8a8d}
+.notches span.lrn{background:rgba(47,128,237,.18);color:#8bb8ff}
 .notches em{font-style:normal;font-size:13px;color:var(--muted);padding:4px 0}
 .btnRow{display:flex;gap:10px;margin-top:12px}
 .btn{flex:1;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--fg);font:inherit;font-size:16px;font-weight:600;cursor:pointer;touch-action:manipulation}
@@ -115,6 +116,7 @@ dialog h2{margin:0 0 10px;font-size:18px}
     <canvas id="spec" width="600" height="192"></canvas>
     <div class="axis"><span>100</span><span>300</span><span>1k</span><span>3k</span><span>8k Hz</span></div>
     <div class="notches" id="notches"><em>還沒有壓制任何頻率</em></div>
+    <div class="hint" id="learnInfo" style="margin-top:8px"></div>
     <div class="btnRow">
       <button class="btn primary" id="calBtn">試音調校</button>
       <button class="btn" id="clrBtn">清除壓制</button>
@@ -133,6 +135,11 @@ dialog h2{margin:0 0 10px;font-size:18px}
         <div class="seg" data-key="comp"><button data-val="on">開</button><button data-val="off">關</button></div></div>
       <div class="set"><div class="t">手機回音消除（實驗）<small>有些手機開了更不易嘯叫，但聲音可能變小或斷斷續續；預設關，延遲最低</small></div>
         <div class="seg" data-key="aec"><button data-val="on">開</button><button data-val="off">關</button></div></div>
+      <div class="set"><div class="t">自動學習嘯叫<small>記住常嘯叫的頻率和音量，下次一開始就先壓掉。<span id="learnCount"></span>；換到新場地可清除重來</small></div>
+        <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end"><div class="seg" data-key="learn"><button data-val="on">開</button><button data-val="off">關</button></div>
+        <button class="chip" id="learnClr" style="font-size:13px;padding:6px 12px">清除學習</button></div></div>
+      <div class="set"><div class="t">學習紀錄<small>用一陣子後複製給 Claude，可依數據調整程式</small></div>
+        <button class="chip" id="learnExp">複製學習紀錄</button></div>
       <div class="set" id="micRow" hidden><div class="t">麥克風<small>請選手機本身的麥克風，不要選喇叭的</small></div>
         <select id="micSel"></select></div>
     </details>
@@ -159,10 +166,13 @@ dialog h2{margin:0 0 10px;font-size:18px}
 "use strict";
 const $=id=>document.getElementById(id);
 const LS="mg_cfg";
-const DEF={vol:50,sens:"std",tone:"voice",comp:"on",aec:"off",mic:"",edge:null};
+const DEF={vol:50,sens:"std",tone:"voice",comp:"on",aec:"off",mic:"",edge:null,learn:"on"};
 let S=Object.assign({},DEF);
 try{Object.assign(S,JSON.parse(localStorage.getItem(LS)||"{}"))}catch(e){}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
+const LL="mg_learn";
+let L={pts:[],vols:[]};
+try{const o=JSON.parse(localStorage.getItem(LL)||"null"); if(o&&Array.isArray(o.pts)){L=o; if(!Array.isArray(L.vols)) L.vols=[];}}catch(e){}
 
 // ---- 音量對應：0..100 → -24..+24 dB（50 = 0 dB）
 const volDb=v=>-24+v*0.48;
@@ -170,15 +180,15 @@ const dbToLin=d=>Math.pow(10,d/20);
 
 // ---- 防嘯叫參數
 const SENS={
-  std:{pnr:16,hold:280,floor:-62},
-  high:{pnr:12,hold:160,floor:-68},
+  std:{pnr:14,hold:200,floor:-64},
+  high:{pnr:11,hold:120,floor:-70},
   cal:{pnr:11,hold:130,floor:-72}
 };
-const N_NOTCH=12, NOTCH_Q=28, FIRST_CUT=-14, STEP_CUT=-6, MAX_CUT=-36;
+const N_NOTCH=12, NOTCH_Q=28, FIRST_CUT=-18, STEP_CUT=-6, MAX_CUT=-36;
 const FFT=4096;
 
 let ctx=null, stream=null, src=null, nodes=null, notches=[], timer=0, raf=0, wake=null;
-let running=false, tracks=[], howlUntil=0, recentHits=[], cal=null;
+let volLogged=false, sessStart=0, running=false, tracks=[], howlUntil=0, recentHits=[], cal=null;
 let spec=null, timeBuf=null;
 
 // ---- UI 狀態
@@ -191,6 +201,7 @@ document.querySelectorAll(".seg").forEach(g=>g.addEventListener("click",e=>{
   const b=e.target.closest("button"); if(!b) return;
   S[g.dataset.key]=b.dataset.val; save(); setSeg();
   if(g.dataset.key==="aec"&&running){ restartMic(); }
+  else if(g.dataset.key==="learn"){ if(S.learn==="on") applyLearned(); renderLearn(); showEdge(); }
   else applyChain();
 }));
 setSeg();
@@ -204,11 +215,17 @@ function setVol(v,quiet){
 $("vol").addEventListener("input",e=>setVol(+e.target.value));
 $("volDown").onclick=()=>setVol(S.vol-5);
 $("volUp").onclick=()=>setVol(S.vol+5);
+function edgeVal(){
+  const le=S.learn!=="off"?learnedEdge():null;
+  if(S.edge==null) return le;
+  return le==null?S.edge:Math.min(S.edge,le);
+}
 function showEdge(){
   const el=$("edge");
-  $("volHint").textContent=S.edge==null?"手機和喇叭的音量先開大，再用這裡微調。":"橘色線是試音找到的嘯叫邊緣，音量別超過它。";
-  if(S.edge==null){el.hidden=true;return}
-  el.hidden=false; el.style.left="calc(15px + (100% - 30px) * "+(S.edge/100)+")";
+  $("volHint").textContent=edgeVal()==null?"手機和喇叭的音量先開大，再用這裡微調。":"橘色線是容易開始嘯叫的音量（試音或過去紀錄），音量別超過它。";
+  const e=edgeVal();
+  if(e==null){el.hidden=true;return}
+  el.hidden=false; el.style.left="calc(15px + (100% - 30px) * "+(e/100)+")";
 }
 setVol(S.vol,true); showEdge();
 
@@ -295,6 +312,14 @@ async function start(){
     running=true;
     nodes.duck.gain.cancelScheduledValues(ctx.currentTime); nodes.duck.gain.setValueAtTime(1,ctx.currentTime);
     tracks=[];
+    sessStart=Date.now(); volLogged=false; L.sessions=(L.sessions||0)+1; saveL();
+    const nl=applyLearned();
+    const le=learnedEdge();
+    if(S.learn!=="off"&&le!=null&&S.vol>le-4){
+      setVol(Math.max(0,le-4));
+      $("calMsg").textContent="依過去紀錄，音量超過 "+le+" 左右容易嘯叫，已先調到 "+S.vol+"。"+(nl?"另外預先壓掉 "+nl+" 個常嘯叫的頻率。":"");
+    }else if(nl) $("calMsg").textContent="已依過去紀錄，預先壓掉 "+nl+" 個常嘯叫的頻率。";
+    showEdge();
     timer=setInterval(tick,25);
     draw();
     keepAwake();
@@ -326,6 +351,7 @@ async function restartMic(){
   }catch(e){ stopAll(); err("麥克風切換失敗："+(e.message||e.name)); }
 }
 function stopAll(){
+  if(running&&sessStart){ L.minutes=Math.round(((L.minutes||0)+(Date.now()-sessStart)/60000)*10)/10; sessStart=0; saveL(); }
   running=false;
   if(cal) endCal(true);
   clearInterval(timer); cancelAnimationFrame(raf);
@@ -402,9 +428,10 @@ function tick(){
   for(const t of tracks){
     if(!t.seen) continue;
     const dur=now-t.start;
-    if(dur<P.hold) continue;
+    const growing=dur>=90&&t.v-t.v0>=8&&t.pnr>=10;   // 快速變大的單音：嘯叫正在形成
+    if(dur<P.hold&&!growing) continue;
     if(t.v<t.vmax-6) continue;           // 正在變小，不是嘯叫
-    if(!cal&&looksLikeVoice(t.k,t.v)&&!(dur>P.hold*3&&t.v>-30)) continue;
+    if(!cal&&!growing&&looksLikeVoice(t.k,t.v)&&!(dur>P.hold*3&&t.v>-30)) continue;
     hit(t.k,binHz);
     t.start=now+350; t.vmax=t.v;          // 冷卻
   }
@@ -439,8 +466,9 @@ function hit(k,binHz){
   }else{
     n=notches.find(o=>o.cut===0);
     if(!n){ n=notches.filter(o=>!o.fixed).sort((x,y)=>x.t-y.t)[0]||notches.slice().sort((x,y)=>x.t-y.t)[0]; }
-    n.freq=f; n.cut=FIRST_CUT; n.fixed=!!cal;
+    n.freq=f; n.cut=FIRST_CUT; n.fixed=!!cal; n.learned=false;
   }
+  if(S.learn!=="off") learnHit(f,!cal,n.cut);
   n.t=now;
   n.f.frequency.setTargetAtTime(n.freq,t,0.003);
   n.f.gain.setTargetAtTime(n.cut,t,0.004);
@@ -462,14 +490,84 @@ function hit(k,binHz){
 }
 function renderNotches(){
   const act=notches.filter(o=>o.cut<0).sort((a,b)=>a.freq-b.freq);
-  $("notches").innerHTML=act.length?act.map(o=>"<span>"+fmtHz(o.freq)+" "+o.cut+"dB</span>").join(""):"<em>還沒有壓制任何頻率</em>";
+  $("notches").innerHTML=act.length?act.map(o=>"<span"+(o.learned?' class="lrn"':"")+">"+(o.learned?"學 ":"")+fmtHz(o.freq)+" "+o.cut+"dB</span>").join(""):"<em>還沒有壓制任何頻率</em>";
 }
 function fmtHz(f){return f>=1000?(f/1000).toFixed(f>=10000?0:2).replace(/\.?0+$/,"")+"k":Math.round(f)+""}
 function clearNotches(){
-  notches.forEach(o=>{o.cut=0;o.freq=0;o.fixed=false; if(ctx) o.f.gain.setTargetAtTime(0,ctx.currentTime,0.02)});
+  notches.forEach(o=>{o.cut=0;o.freq=0;o.fixed=false;o.learned=false; if(ctx) o.f.gain.setTargetAtTime(0,ctx.currentTime,0.02)});
   tracks=[]; renderNotches();
 }
-$("clrBtn").onclick=()=>{ clearNotches(); S.edge=null; save(); showEdge(); $("calMsg").textContent="已清除。可以再按「試音調校」重新找嘯叫頻率。"; };
+$("clrBtn").onclick=()=>{ clearNotches(); S.edge=null; save(); showEdge(); $("calMsg").textContent="已清除這次的壓制。可以再按「試音調校」重新找嘯叫頻率；學到的紀錄下次開始時仍會套用（要清掉請到設定）。"; };
+
+// ---- 自動學習：記住每次嘯叫的頻率和當時音量，存在手機裡，下次一開始就先壓掉
+const saveL=()=>{try{localStorage.setItem(LL,JSON.stringify(L))}catch(e){}};
+function decayL(){   // 30 天前的紀錄權重減半，換場地後舊資料會慢慢淡掉
+  const now=Date.now();
+  L.pts.forEach(p=>{ const d=(now-(p.d||now))/864e5; if(d>0){ p.n*=Math.pow(0.5,d/30); p.d=now; } });
+  L.pts=L.pts.filter(p=>p.n>=0.5);
+  L.vols=L.vols.filter(v=>now-v.t<60*864e5);
+}
+function learnHit(f,live,cut){
+  const now=Date.now();
+  L.log=L.log||[]; L.log.push({f:Math.round(f),t:now,vol:S.vol,cut,cal:!live,sens:S.sens}); if(L.log.length>300) L.log.splice(0,L.log.length-300);
+  saveL();
+  let p=L.pts.find(p=>Math.abs(p.f-f)/f<0.04);
+  if(live&&!volLogged){ volLogged=true; L.vols.push({v:S.vol,t:now}); if(L.vols.length>30) L.vols.shift(); }
+  if(p){
+    if(now-(p.last||0)<20000) return;          // 同一次嘯叫只算一次
+    p.f=(p.f*p.n+f)/(p.n+1); p.n+=1; p.d=now; p.last=now;
+  }else{ L.pts.push({f,n:1,d:now,last:now}); }
+  if(L.pts.length>40){ L.pts.sort((a,b)=>b.n-a.n); L.pts.length=40; }
+  L.total=(L.total||0)+1;
+  saveL(); renderLearn();
+}
+const learnedPts=()=>L.pts.filter(p=>p.n>=1.5).sort((a,b)=>b.n-a.n).slice(0,8);
+function learnedEdge(){   // 過去常在哪個音量開始嘯叫（取偏低的那一端）
+  if(L.vols.length<3) return null;
+  const a=L.vols.map(x=>x.v).sort((x,y)=>x-y);
+  return Math.max(30,a[Math.floor(a.length*0.3)]);
+}
+function applyLearned(){
+  if(S.learn==="off"||!ctx) return 0;
+  let c=0;
+  for(const p of learnedPts()){
+    const want=-Math.min(30,8+4*Math.round(p.n));
+    let n=notches.find(o=>o.cut<0&&Math.abs(o.freq-p.f)/p.f<0.035);
+    if(n){ if(n.cut<=want) continue; }
+    else{ n=notches.find(o=>o.cut===0); if(!n) break; n.freq=p.f; }
+    n.cut=want; n.fixed=true; n.learned=true; n.t=performance.now();
+    n.f.frequency.setValueAtTime(n.freq,ctx.currentTime); n.f.gain.setTargetAtTime(n.cut,ctx.currentTime,0.01);
+    c++;
+  }
+  renderNotches();
+  return c;
+}
+function renderLearn(){
+  const pts=learnedPts(), tot=Math.round(L.total||0);
+  $("learnInfo").innerHTML=S.learn==="off"?"自動學習已關閉。":
+    (tot?"自動學習：已記錄 <b>"+tot+"</b> 次嘯叫，"+(pts.length?"其中 <b>"+pts.length+"</b> 個常出現的頻率，每次開始會先壓掉。":"同一頻率出現 2 次以上就會記住，下次預先壓掉。"):"自動學習：每次嘯叫都會記下來，同一頻率出現 2 次以上，下次一開始就先壓掉。");
+  $("learnCount").textContent=pts.length?"已學 "+pts.length+" 個頻率":"尚無紀錄";
+}
+$("learnExp").onclick=async()=>{
+  const data={tool:"megaphone",v:1,exported:new Date().toISOString(),ua:navigator.userAgent,sampleRate:ctx&&ctx.sampleRate,
+    settings:{vol:S.vol,sens:S.sens,tone:S.tone,comp:S.comp,aec:S.aec,edge:S.edge,mic:S.micLabel||""},
+    sessions:L.sessions||0,minutes:L.minutes||0,total:L.total||0,
+    pts:L.pts.map(p=>({f:Math.round(p.f),n:Math.round(p.n*10)/10})),vols:L.vols.map(x=>x.v),log:L.log||[]};
+  const txt="擴音器學習紀錄\n"+JSON.stringify(data);
+  const b=$("learnExp");
+  try{ await navigator.clipboard.writeText(txt); b.textContent="已複製"; }
+  catch(e){ try{ await navigator.share({text:txt}); b.textContent="已分享"; }catch(e2){ b.textContent="複製失敗"; } }
+  setTimeout(()=>b.textContent="複製學習紀錄",3000);
+};
+$("learnClr").onclick=()=>{
+  const b=$("learnClr");
+  if(!b.dataset.arm){ b.dataset.arm="1"; b.textContent="再按一次確認"; setTimeout(()=>{delete b.dataset.arm; b.textContent="清除學習";},3000); return; }
+  delete b.dataset.arm; b.textContent="清除學習";
+  L={pts:[],vols:[]}; saveL(); sessStart=running?Date.now():0;
+  notches.forEach(o=>{ if(o.learned){ o.cut=0;o.freq=0;o.fixed=false;o.learned=false; if(ctx) o.f.gain.setTargetAtTime(0,ctx.currentTime,0.02);} });
+  renderNotches(); renderLearn(); showEdge();
+};
+decayL(); saveL(); renderLearn();
 
 // ---- 試音調校：慢慢把音量調大，遇到嘯叫就壓掉、退一點再繼續
 async function startCal(){
