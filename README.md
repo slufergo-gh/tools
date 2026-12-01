@@ -4,6 +4,7 @@
 
 - `voice-note/` 行車語音筆記
 - `remote-camera/` 遙控相機
+- `megaphone/` 手機擴音器（手機收音、藍牙喇叭播出，自動防嘯叫）
 - `read-aloud/` 文件朗讀
 - `fluid-art/` 流動畫（GPU 流體模擬，倒顏料＋吹風）
 - `page-notes/` 逐頁筆記（每頁旁邊寫筆記，自動暫存、存檔/讀檔、多檔切換，輸出 Word）

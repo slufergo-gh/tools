@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0f1418">
+<meta name="apple-mobile-web-app-title" content="擴音器">
+<title>手機擴音器</title>
+<style>
+:root{--bg:#0f1418;--panel:#182027;--line:#26313a;--fg:#e9eef2;--muted:#8a99a6;--accent:#2f80ed;--on:#e5484d;--ok:#3ecf8e;--warn:#f2a33a;
+  --font:-apple-system,"PingFang TC","Noto Sans TC",system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);-webkit-text-size-adjust:100%;
+  padding:calc(12px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+[hidden]{display:none!important}
+main{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+header{display:flex;align-items:center;justify-content:space-between}
+h1{font-size:22px;margin:0}
+.chip{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font:inherit;font-size:15px;cursor:pointer}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px}
+.status{font-size:14px;color:var(--muted);text-align:center;min-height:20px}
+.status b{color:var(--fg);font-weight:600}
+/* 大按鈕 */
+.bigWrap{display:flex;justify-content:center;padding:6px 0}
+#big{position:relative;width:min(64vw,240px);aspect-ratio:1;border-radius:50%;border:0;background:var(--accent);color:#fff;font:inherit;font-size:22px;font-weight:700;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;
+  box-shadow:0 0 0 0 rgba(229,72,77,.5);transition:background .2s}
+#big svg{width:72px;height:72px;pointer-events:none}
+#big small{font-size:14px;font-weight:500;opacity:.9}
+#big.on{background:var(--on)}
+#big.howl{background:var(--warn)}
+/* 音量表 */
+.meter{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--ok) 0 60%,var(--warn) 60% 85%,var(--on) 85%);background-size:var(--mw,100%) 100%;transition:width .05s linear}
+/* 音量 */
+.volRow{display:flex;align-items:center;gap:10px}
+.volRow .lbl{font-size:16px;font-weight:600;min-width:3.2em}
+.round{width:52px;height:52px;flex:none;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--fg);font:inherit;font-size:28px;line-height:1;cursor:pointer;touch-action:manipulation}
+.round:active{background:var(--line)}
+.sliderBox{position:relative;flex:1}
+input[type=range]{width:100%;-webkit-appearance:none;appearance:none;background:transparent;height:44px;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:var(--line)}
+input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;border-radius:50%;background:var(--fg);margin-top:-11px;border:0}
+input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;background:var(--fg);border:0}
+#edge{position:absolute;top:8px;bottom:8px;width:3px;background:var(--warn);border-radius:2px;pointer-events:none;transform:translateX(-50%)}
+.hint{font-size:13px;color:var(--muted);margin-top:4px;line-height:1.5}
+/* 防嘯叫 */
+.fbHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.fbHead b{font-size:16px}
+.badge{font-size:13px;padding:3px 10px;border-radius:999px;background:var(--line);color:var(--muted)}
+.badge.on{background:rgba(62,207,142,.15);color:var(--ok)}
+.badge.alert{background:rgba(242,163,58,.2);color:var(--warn)}
+canvas{width:100%;height:96px;display:block;border-radius:10px;background:#0b1014}
+.axis{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:2px;padding:0 2px}
+.notches{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;min-height:28px}
+.notches span{font-size:13px;padding:4px 10px;border-radius:999px;background:rgba(229,72,77,.15);color:#ff8a8d}
+.notches em{font-style:normal;font-size:13px;color:var(--muted);padding:4px 0}
+.btnRow{display:flex;gap:10px;margin-top:12px}
+.btn{flex:1;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--fg);font:inherit;font-size:16px;font-weight:600;cursor:pointer;touch-action:manipulation}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn:disabled{opacity:.45}
+#calMsg{font-size:14px;margin-top:10px;line-height:1.5}
+/* 設定 */
+details summary{font-size:16px;font-weight:600;cursor:pointer;list-style:none;display:flex;justify-content:space-between}
+details summary::after{content:"▾";color:var(--muted)}
+details[open] summary::after{content:"▴"}
+.set{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.set:first-of-type{margin-top:10px}
+.set .t{font-size:15px}
+.set .t small{display:block;color:var(--muted);font-size:12px;margin-top:2px;line-height:1.4}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:none}
+.seg button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:14px;padding:8px 12px;cursor:pointer}
+.seg button.sel{background:var(--accent);color:#fff}
+select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:8px;font:inherit;font-size:14px;max-width:55%}
+.tips{font-size:14px;line-height:1.7;color:var(--muted);margin:0;padding-left:20px}
+.tips b{color:var(--fg)}
+dialog{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:16px;max-width:480px;width:calc(100% - 32px);padding:18px}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog h2{margin:0 0 10px;font-size:18px}
+.err{color:#ff8a8d;font-size:14px;text-align:center;line-height:1.5}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>手機擴音器</h1>
+    <button class="chip" id="helpBtn">使用說明</button>
+  </header>
+
+  <div class="bigWrap">
+    <button id="big" aria-label="開始擴音">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>
+      <span id="bigTxt">開始擴音</span>
+      <small id="bigSub">先連好藍牙喇叭</small>
+    </button>
+  </div>
+  <div class="status" id="status">手機收音，從藍牙喇叭放出來</div>
+  <div class="err" id="err" hidden></div>
+  <div class="meter"><i id="meter"></i></div>
+
+  <section class="card">
+    <div class="volRow">
+      <span class="lbl" id="volLbl">音量 50</span>
+      <button class="round" id="volDown" aria-label="小聲">−</button>
+      <div class="sliderBox"><input type="range" id="vol" min="0" max="100" step="1" value="50" aria-label="音量"><div id="edge" hidden></div></div>
+      <button class="round" id="volUp" aria-label="大聲">＋</button>
+    </div>
+    <div class="hint" id="volHint">手機和喇叭的音量先開大，再用這裡微調。</div>
+  </section>
+
+  <section class="card">
+    <div class="fbHead"><b>防嘯叫</b><span class="badge" id="fbBadge">待命</span></div>
+    <canvas id="spec" width="600" height="192"></canvas>
+    <div class="axis"><span>100</span><span>300</span><span>1k</span><span>3k</span><span>8k Hz</span></div>
+    <div class="notches" id="notches"><em>還沒有壓制任何頻率</em></div>
+    <div class="btnRow">
+      <button class="btn primary" id="calBtn">試音調校</button>
+      <button class="btn" id="clrBtn">清除壓制</button>
+    </div>
+    <div id="calMsg" class="hint">開講前先按「試音調校」：喇叭擺到要用的位置，保持安靜約 15 秒，會自動找出容易嘯叫的頻率先壓掉。講話中有嘯叫也會自動壓制。</div>
+  </section>
+
+  <section class="card">
+    <details id="setBox">
+      <summary>設定</summary>
+      <div class="set"><div class="t">防嘯叫靈敏度<small>常常嘯叫就選「高」；唱歌或長音被誤壓就選「標準」</small></div>
+        <div class="seg" data-key="sens"><button data-val="std">標準</button><button data-val="high">高</button></div></div>
+      <div class="set"><div class="t">聲音<small>「人聲」切掉低頻和高頻，較清楚也較不易嘯叫</small></div>
+        <div class="seg" data-key="tone"><button data-val="voice">人聲</button><button data-val="full">完整</button></div></div>
+      <div class="set"><div class="t">自動平衡音量<small>說話大小聲差不多，也防止突然爆音</small></div>
+        <div class="seg" data-key="comp"><button data-val="on">開</button><button data-val="off">關</button></div></div>
+      <div class="set"><div class="t">手機回音消除（實驗）<small>有些手機開了更不易嘯叫，但聲音可能變小或斷斷續續；預設關，延遲最低</small></div>
+        <div class="seg" data-key="aec"><button data-val="on">開</button><button data-val="off">關</button></div></div>
+      <div class="set" id="micRow" hidden><div class="t">麥克風<small>請選手機本身的麥克風，不要選喇叭的</small></div>
+        <select id="micSel"></select></div>
+    </details>
+  </section>
+</main>
+
+<dialog id="help">
+  <h2>使用說明</h2>
+  <ol class="tips">
+    <li>先在手機設定連好<b>藍牙喇叭</b>，手機和喇叭音量開大。</li>
+    <li>按大按鈕開始，允許使用麥克風，對手機說話，喇叭就會放出來。</li>
+    <li>喇叭放在<b>你前面、面向聽眾</b>，手機<b>不要對著喇叭</b>，距離越遠越不易嘯叫。</li>
+    <li>手機拿靠近嘴巴（約 10 公分）說話，音量條不用開太大，最不容易嘯叫。</li>
+    <li>開講前按<b>試音調校</b>，會先把容易嘯叫的頻率壓掉；講話中一出現「嗡～」也會自動壓掉並暫時降音量。</li>
+    <li>藍牙本身有約 0.2～0.3 秒延遲，你會聽到自己慢半拍，聽眾不會察覺。</li>
+    <li>擴音時螢幕會保持亮著；鎖螢幕或切到別的 App，收音會停止，回來再按一次即可。</li>
+    <li>如果聲音從手機本身出來、或變得很悶，可能是手機改用喇叭的麥克風，請到「設定 → 麥克風」選手機的麥克風。</li>
+  </ol>
+  <div class="btnRow"><button class="btn primary" id="helpClose">知道了</button></div>
+</dialog>
+
+<script>
+(()=>{
+"use strict";
+const $=id=>document.getElementById(id);
+const LS="mg_cfg";
+const DEF={vol:50,sens:"std",tone:"voice",comp:"on",aec:"off",mic:"",edge:null};
+let S=Object.assign({},DEF);
+try{Object.assign(S,JSON.parse(localStorage.getItem(LS)||"{}"))}catch(e){}
+const save=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
+
+// ---- 音量對應：0..100 → -24..+24 dB（50 = 0 dB）
+const volDb=v=>-24+v*0.48;
+const dbToLin=d=>Math.pow(10,d/20);
+
+// ---- 防嘯叫參數
+const SENS={
+  std:{pnr:16,hold:280,floor:-62},
+  high:{pnr:12,hold:160,floor:-68},
+  cal:{pnr:11,hold:130,floor:-72}
+};
+const N_NOTCH=12, NOTCH_Q=28, FIRST_CUT=-14, STEP_CUT=-6, MAX_CUT=-36;
+const FFT=4096;
+
+let ctx=null, stream=null, src=null, nodes=null, notches=[], timer=0, raf=0, wake=null;
+let running=false, tracks=[], howlUntil=0, recentHits=[], cal=null;
+let spec=null, timeBuf=null;
+
+// ---- UI 狀態
+function setSeg(){
+  document.querySelectorAll(".seg").forEach(g=>{
+    g.querySelectorAll("button").forEach(b=>b.classList.toggle("sel",S[g.dataset.key]===b.dataset.val));
+  });
+}
+document.querySelectorAll(".seg").forEach(g=>g.addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  S[g.dataset.key]=b.dataset.val; save(); setSeg();
+  if(g.dataset.key==="aec"&&running){ restartMic(); }
+  else applyChain();
+}));
+setSeg();
+
+function setVol(v,quiet){
+  v=Math.max(0,Math.min(100,Math.round(v)));
+  S.vol=v; $("vol").value=v; $("volLbl").textContent="音量 "+v;
+  if(!quiet) save();
+  if(nodes){ nodes.vol.gain.setTargetAtTime(dbToLin(volDb(v)),ctx.currentTime,0.03); }
+}
+$("vol").addEventListener("input",e=>setVol(+e.target.value));
+$("volDown").onclick=()=>setVol(S.vol-5);
+$("volUp").onclick=()=>setVol(S.vol+5);
+function showEdge(){
+  const el=$("edge");
+  $("volHint").textContent=S.edge==null?"手機和喇叭的音量先開大，再用這裡微調。":"橘色線是試音找到的嘯叫邊緣，音量別超過它。";
+  if(S.edge==null){el.hidden=true;return}
+  el.hidden=false; el.style.left="calc(15px + (100% - 30px) * "+(S.edge/100)+")";
+}
+setVol(S.vol,true); showEdge();
+
+$("helpBtn").onclick=()=>$("help").showModal();
+$("helpClose").onclick=()=>$("help").close();
+
+function status(html){$("status").innerHTML=html}
+function err(t){const e=$("err"); e.hidden=!t; e.textContent=t||""}
+function badge(t,cls){const b=$("fbBadge"); b.textContent=t; b.className="badge"+(cls?" "+cls:"")}
+
+// ---- 建立音訊
+function micConstraints(){
+  const aec=S.aec==="on";
+  const a={echoCancellation:aec,noiseSuppression:false,autoGainControl:false,channelCount:1,latency:0};
+  if(S.mic) a.deviceId={exact:S.mic};
+  return {audio:a,video:false};
+}
+async function getMic(){
+  try{ return await navigator.mediaDevices.getUserMedia(micConstraints()); }
+  catch(e){
+    if(S.mic&&(e.name==="OverconstrainedError"||e.name==="NotFoundError")){ S.mic=""; save(); return await navigator.mediaDevices.getUserMedia(micConstraints()); }
+    throw e;
+  }
+}
+
+function buildChain(){
+  const c=ctx;
+  const n={};
+  n.pre=c.createGain(); n.pre.gain.value=dbToLin(12);
+  n.hp=c.createBiquadFilter(); n.hp.type="highpass"; n.hp.Q.value=0.707;
+  n.hp2=c.createBiquadFilter(); n.hp2.type="highpass"; n.hp2.Q.value=0.707;
+  n.lp=c.createBiquadFilter(); n.lp.type="lowpass"; n.lp.Q.value=0.707;
+  n.comp=c.createDynamicsCompressor();
+  n.an=c.createAnalyser(); n.an.fftSize=FFT; n.an.smoothingTimeConstant=0; n.an.minDecibels=-120; n.an.maxDecibels=0;
+  n.vol=c.createGain(); n.vol.gain.value=dbToLin(volDb(S.vol));
+  n.duck=c.createGain(); n.duck.gain.value=1;
+  n.lim=c.createDynamicsCompressor();
+  n.lim.threshold.value=-2; n.lim.knee.value=0; n.lim.ratio.value=20; n.lim.attack.value=0.001; n.lim.release.value=0.1;
+  n.outAn=c.createAnalyser(); n.outAn.fftSize=1024;
+  notches=[];
+  for(let i=0;i<N_NOTCH;i++){
+    const f=c.createBiquadFilter(); f.type="peaking"; f.frequency.value=1000; f.Q.value=NOTCH_Q; f.gain.value=0;
+    notches.push({f,freq:0,cut:0,t:0,fixed:false});
+  }
+  // 串接：mic → 前級 → 高通×2 → 低通 → 陷波×12 → 壓縮 →(分析) → 音量 → 閃避 → 限幅 → 輸出
+  let last=n.pre; const link=x=>{last.connect(x); last=x};
+  link(n.hp); link(n.hp2); link(n.lp);
+  notches.forEach(o=>link(o.f));
+  link(n.comp); n.comp.connect(n.an);
+  link(n.vol); link(n.duck); link(n.lim);
+  n.lim.connect(c.destination); n.lim.connect(n.outAn);
+  nodes=n;
+  spec=new Float32Array(n.an.frequencyBinCount);
+  timeBuf=new Float32Array(n.outAn.fftSize);
+  applyChain();
+}
+function applyChain(){
+  if(!nodes) return;
+  const t=ctx.currentTime, n=nodes;
+  const voice=S.tone==="voice";
+  n.hp.frequency.setTargetAtTime(voice?140:70,t,0.02);
+  n.hp2.frequency.setTargetAtTime(voice?140:40,t,0.02);
+  n.lp.frequency.setTargetAtTime(voice?7000:Math.min(16000,ctx.sampleRate/2-500),t,0.02);
+  if(S.comp==="on"){
+    n.comp.threshold.value=-34; n.comp.knee.value=12; n.comp.ratio.value=4; n.comp.attack.value=0.004; n.comp.release.value=0.25;
+  }else{
+    n.comp.threshold.value=0; n.comp.knee.value=0; n.comp.ratio.value=1;
+  }
+}
+
+async function start(){
+  err("");
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ err("這個瀏覽器不能使用麥克風。iPhone 請用 Safari 開啟，Android 請用 Chrome。"); return; }
+  try{
+    // iPhone：先開麥克風再建立 AudioContext，避免取樣率不一致造成破音
+    stream=await getMic();
+    if(!ctx){
+      const AC=window.AudioContext||window.webkitAudioContext;
+      ctx=new AC({latencyHint:"interactive"});
+      buildChain();
+    }
+    if(ctx.state!=="running") await ctx.resume();
+    connectMic();
+    running=true;
+    nodes.duck.gain.cancelScheduledValues(ctx.currentTime); nodes.duck.gain.setValueAtTime(1,ctx.currentTime);
+    tracks=[];
+    timer=setInterval(tick,25);
+    draw();
+    keepAwake();
+    listMics();
+    updateBig();
+  }catch(e){
+    console.error(e);
+    stopAll();
+    if(e.name==="NotAllowedError") err("沒有麥克風權限。請在瀏覽器設定允許這個網站使用麥克風後再試一次。");
+    else err("無法開始："+(e.message||e.name));
+  }
+}
+function connectMic(){
+  if(src){try{src.disconnect()}catch(e){}}
+  src=ctx.createMediaStreamSource(stream);
+  src.connect(nodes.pre);
+  const tr=stream.getAudioTracks()[0];
+  if(tr){
+    S.micLabel=tr.label||"";
+    tr.onended=()=>{ if(running){ stopAll(); err("收音被中斷了（可能是鎖螢幕或切到別的 App），請再按一次開始。"); } };
+  }
+  status("收音：<b>"+esc(tr&&tr.label||"麥克風")+"</b>");
+}
+async function restartMic(){
+  if(!running) return;
+  try{
+    stream&&stream.getTracks().forEach(t=>t.stop());
+    stream=await getMic(); connectMic();
+  }catch(e){ stopAll(); err("麥克風切換失敗："+(e.message||e.name)); }
+}
+function stopAll(){
+  running=false;
+  if(cal) endCal(true);
+  clearInterval(timer); cancelAnimationFrame(raf);
+  if(src){try{src.disconnect()}catch(e){} src=null}
+  if(stream){stream.getTracks().forEach(t=>t.stop()); stream=null}
+  if(ctx&&ctx.state==="running") ctx.suspend();
+  if(wake){wake.release().catch(()=>{}); wake=null}
+  $("meter").style.width="0";
+  status("手機收音，從藍牙喇叭放出來");
+  badge("待命");
+  updateBig();
+}
+function updateBig(){
+  const b=$("big");
+  b.classList.toggle("on",running);
+  $("bigTxt").textContent=running?"擴音中":"開始擴音";
+  $("bigSub").textContent=running?"點一下停止":"先連好藍牙喇叭";
+  b.setAttribute("aria-label",running?"停止擴音":"開始擴音");
+  $("calBtn").textContent=cal?"停止調校":"試音調校";
+  if(running&&!cal) badge("監聽中","on");
+}
+$("big").onclick=()=>running?stopAll():start();
+
+async function keepAwake(){ try{ if(!wake&&navigator.wakeLock){ wake=await navigator.wakeLock.request("screen"); wake.onrelease=()=>wake=null; } }catch(e){} }
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"&&running){ keepAwake(); if(ctx&&ctx.state!=="running") ctx.resume().catch(()=>{}); } });
+
+async function listMics(){
+  try{
+    const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="audioinput");
+    const sel=$("micSel");
+    if(devs.length<2){ $("micRow").hidden=true; return; }
+    const cur=stream&&stream.getAudioTracks()[0]&&stream.getAudioTracks()[0].getSettings().deviceId;
+    sel.innerHTML=devs.map((d,i)=>'<option value="'+esc(d.deviceId)+'">'+esc(d.label||("麥克風 "+(i+1)))+'</option>').join("");
+    sel.value=S.mic||cur||devs[0].deviceId;
+    $("micRow").hidden=false;
+  }catch(e){}
+}
+$("micSel").onchange=e=>{ S.mic=e.target.value; save(); restartMic(); };
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+
+// ---- 嘯叫偵測
+function tick(){
+  if(!running) return;
+  const now=performance.now();
+  const an=nodes.an;
+  an.getFloatFrequencyData(spec);
+  const binHz=ctx.sampleRate/FFT;
+  const P=cal?SENS.cal:SENS[S.sens]||SENS.std;
+  const NB0=4, NB1=14;
+  const k0=Math.max(Math.ceil(150/binHz),NB1+2), k1=Math.min(spec.length-NB1-2,Math.floor(9000/binHz));
+  let max=-200;
+  for(let k=k0;k<=k1;k++) if(spec[k]>max) max=spec[k];
+  const cands=[];
+  if(max>P.floor){
+    for(let k=k0;k<=k1;k++){
+      const v=spec[k];
+      if(v<max-14||v<P.floor) continue;
+      let pk=true;
+      for(let j=1;j<=3;j++){ if(spec[k-j]>v||spec[k+j]>=v){pk=false;break} }
+      if(!pk) continue;
+      let s=0,c=0;
+      for(let j=NB0;j<=NB1;j++){ s+=Math.pow(10,spec[k-j]/10)+Math.pow(10,spec[k+j]/10); c+=2; }
+      const pnr=v-10*Math.log10(s/c+1e-30);
+      if(pnr>=P.pnr) cands.push({k,v,pnr});
+    }
+  }
+  tracks.forEach(t=>t.seen=false);
+  for(const c of cands){
+    let t=tracks.find(t=>Math.abs(t.k-c.k)<=1);
+    if(!t){ t={k:c.k,start:now,v0:c.v,vmax:c.v}; tracks.push(t); }
+    t.k=c.k; t.v=c.v; t.pnr=c.pnr; t.seen=true; t.last=now; if(c.v>t.vmax) t.vmax=c.v;
+  }
+  tracks=tracks.filter(t=>t.seen||now-t.last<80);
+  for(const t of tracks){
+    if(!t.seen) continue;
+    const dur=now-t.start;
+    if(dur<P.hold) continue;
+    if(t.v<t.vmax-6) continue;           // 正在變小，不是嘯叫
+    if(!cal&&looksLikeVoice(t.k,t.v)&&!(dur>P.hold*3&&t.v>-30)) continue;
+    hit(t.k,binHz);
+    t.start=now+350; t.vmax=t.v;          // 冷卻
+  }
+  if(cal) calStep(now);
+  // 音量表
+  nodes.outAn.getFloatTimeDomainData(timeBuf);
+  let sq=0; for(let i=0;i<timeBuf.length;i++) sq+=timeBuf[i]*timeBuf[i];
+  const rms=Math.sqrt(sq/timeBuf.length), db=20*Math.log10(rms+1e-9);
+  const w=Math.max(0,Math.min(1,(db+60)/60));
+  const m=$("meter"); m.style.width=(w*100)+"%"; m.style.setProperty("--mw",(w>0?100/w:100)+"%");
+  if(now>howlUntil) $("big").classList.remove("howl");
+}
+// 人聲的泛音：在 f/2 或 f/3 也有明顯的峰，就可能是講話或唱歌，不是嘯叫
+function looksLikeVoice(k,v){
+  for(const d of [2,3]){
+    const kk=Math.round(k/d); if(kk<3) continue;
+    let m=-200,mi=kk;
+    for(let j=-1;j<=1;j++) if(spec[kk+j]>m){m=spec[kk+j];mi=kk+j}
+    if(m>v-18&&spec[mi]>spec[mi-2]+6&&spec[mi]>spec[mi+2]+6) return true;
+  }
+  return false;
+}
+function hit(k,binHz){
+  const a=spec[k-1],b=spec[k],c=spec[k+1];
+  const den=a-2*b+c; const p=den!==0?Math.max(-0.5,Math.min(0.5,0.5*(a-c)/den)):0;
+  const f=(k+p)*binHz;
+  const t=ctx.currentTime, now=performance.now();
+  let n=notches.find(o=>o.cut<0&&Math.abs(o.freq-f)/f<0.035);
+  if(n){
+    n.cut=Math.max(MAX_CUT,n.cut+STEP_CUT);
+    n.freq=(n.freq+f)/2;
+  }else{
+    n=notches.find(o=>o.cut===0);
+    if(!n){ n=notches.filter(o=>!o.fixed).sort((x,y)=>x.t-y.t)[0]||notches.slice().sort((x,y)=>x.t-y.t)[0]; }
+    n.freq=f; n.cut=FIRST_CUT; n.fixed=!!cal;
+  }
+  n.t=now;
+  n.f.frequency.setTargetAtTime(n.freq,t,0.003);
+  n.f.gain.setTargetAtTime(n.cut,t,0.004);
+  // 暫時降音量，讓嘯叫馬上停
+  const g=nodes.duck.gain;
+  g.cancelScheduledValues(t); g.setTargetAtTime(cal?0.25:0.4,t,0.008); g.setTargetAtTime(1,t+0.35,0.8);
+  howlUntil=now+600; $("big").classList.add("howl");
+  // 一直嘯叫（同頻率已經壓到底）→ 自動降低音量
+  recentHits.push(now); recentHits=recentHits.filter(x=>now-x<4000);
+  if(cal){ cal.onHit(); }
+  else{
+    if(n.cut<=MAX_CUT||recentHits.length>=5){
+      setVol(S.vol-6); recentHits=[];
+      badge("已自動調小音量","alert");
+    }else badge("已壓制嘯叫","alert");
+    setTimeout(()=>{ if(running&&!cal) badge("監聽中","on"); },2500);
+  }
+  renderNotches();
+}
+function renderNotches(){
+  const act=notches.filter(o=>o.cut<0).sort((a,b)=>a.freq-b.freq);
+  $("notches").innerHTML=act.length?act.map(o=>"<span>"+fmtHz(o.freq)+" "+o.cut+"dB</span>").join(""):"<em>還沒有壓制任何頻率</em>";
+}
+function fmtHz(f){return f>=1000?(f/1000).toFixed(f>=10000?0:2).replace(/\.?0+$/,"")+"k":Math.round(f)+""}
+function clearNotches(){
+  notches.forEach(o=>{o.cut=0;o.freq=0;o.fixed=false; if(ctx) o.f.gain.setTargetAtTime(0,ctx.currentTime,0.02)});
+  tracks=[]; renderNotches();
+}
+$("clrBtn").onclick=()=>{ clearNotches(); S.edge=null; save(); showEdge(); $("calMsg").textContent="已清除。可以再按「試音調校」重新找嘯叫頻率。"; };
+
+// ---- 試音調校：慢慢把音量調大，遇到嘯叫就壓掉、退一點再繼續
+async function startCal(){
+  if(!running){ await start(); if(!running) return; }
+  const startVol=S.vol;
+  cal={startVol, v:Math.max(10,startVol-15), last:performance.now(), hits:0, edgeVol:null, sameHits:0, lastHitVol:-1, until:0,
+    onHit(){
+      cal.hits++;
+      if(cal.lastHitVol>=0&&Math.abs(cal.v-cal.lastHitVol)<4) cal.sameHits++; else cal.sameHits=0;
+      cal.lastHitVol=cal.v;
+      cal.edgeVol=cal.v;
+      cal.v=Math.max(0,cal.v-8);
+      cal.until=performance.now()+700;
+      if(cal.sameHits>=3||notches.every(o=>o.cut<0&&o.fixed)) endCal(false);
+    }};
+  setVol(cal.v,true);
+  badge("調校中","alert"); updateBig();
+  $("calMsg").textContent="調校中…請保持安靜，音量會慢慢變大，聽到「嗡」是正常的。";
+}
+function calStep(now){
+  const dt=(now-cal.last)/1000; cal.last=now;
+  if(now<cal.until) return;
+  cal.v+=dt*4;                 // 每秒 +4 格
+  if(cal.v>=100){ cal.v=100; setVol(100,true); endCal(false); return; }
+  setVol(cal.v,true);
+}
+function endCal(aborted){
+  const c=cal; cal=null;
+  if(!c) return;
+  if(aborted){ setVol(c.startVol); $("calMsg").textContent="調校已停止。"; updateBig(); return; }
+  const fixed=notches.filter(o=>o.cut<0).length;
+  let msg;
+  if(c.edgeVol==null){
+    S.edge=null;
+    setVol(c.startVol);
+    msg="音量開到最大都沒有嘯叫，可以放心調大。";
+  }else{
+    const safe=Math.max(0,Math.round(c.edgeVol-8));
+    S.edge=Math.round(c.edgeVol);
+    setVol(Math.min(c.startVol,safe));
+    msg="完成！壓制了 "+fixed+" 個容易嘯叫的頻率。音量建議不要超過 "+safe+"（橘色線附近會開始嘯叫）。";
+    if(c.startVol>safe) msg+="已把音量調到 "+safe+"。";
+  }
+  save(); showEdge();
+  $("calMsg").textContent=msg;
+  updateBig();
+}
+$("calBtn").onclick=()=>cal?endCal(true):startCal();
+
+// ---- 頻譜圖
+const cv=$("spec"), g2=cv.getContext("2d");
+function xOf(f){ return (Math.log10(f)-2)/(Math.log10(8000)-2)*cv.width; }
+function draw(){
+  raf=requestAnimationFrame(draw);
+  if(!running||!spec) return;
+  const W=cv.width,H=cv.height, binHz=ctx.sampleRate/FFT;
+  g2.clearRect(0,0,W,H);
+  g2.strokeStyle="#26313a"; g2.lineWidth=1;
+  [300,1000,3000].forEach(f=>{const x=xOf(f); g2.beginPath(); g2.moveTo(x,0); g2.lineTo(x,H); g2.stroke();});
+  notches.forEach(o=>{ if(o.cut<0){ const x=xOf(o.freq); g2.fillStyle="rgba(229,72,77,"+(0.25+Math.min(0.6,-o.cut/60))+")"; g2.fillRect(x-2,0,4,H); } });
+  g2.beginPath();
+  let first=true;
+  for(let x=0;x<W;x+=2){
+    const f=Math.pow(10,2+x/W*(Math.log10(8000)-2));
+    const k=Math.round(f/binHz);
+    let v=-200; for(let j=-1;j<=1;j++) if(spec[k+j]>v) v=spec[k+j];
+    const y=H-Math.max(0,Math.min(1,(v+100)/90))*H;
+    if(first){g2.moveTo(x,y);first=false}else g2.lineTo(x,y);
+  }
+  g2.strokeStyle="#3ecf8e"; g2.lineWidth=2; g2.stroke();
+}
+
+window.__mg={get S(){return S},get notches(){return notches},get ctx(){return ctx},get running(){return running},get cal(){return cal}};
+})();
+</script>
+</body>
+</html>
