@@ -9,6 +9,7 @@
 <style>
 :root{--bg:#0f1418;--panel:#182027;--line:#26313a;--fg:#e9eef2;--muted:#8a99a6;--accent:#2f80ed;color-scheme:dark}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,"PingFang TC","Noto Sans TC",system-ui,sans-serif;
   padding:calc(24px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 main{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
@@ -18,11 +19,32 @@ a.tool{display:flex;flex-direction:column;gap:4px;background:var(--panel);border
 a.tool:active{border-color:var(--accent)}
 a.tool b{font-size:20px}
 a.tool span{font-size:14px;color:var(--muted)}
+.top{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px}
+.top h1{margin:0}
+button{font:inherit;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:12px;cursor:pointer}
+#gear{padding:8px 14px;font-size:15px}
+#fav-h::before{content:"★ ";color:#f2c94c}
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:9}
+#sheet.open{display:flex}
+#sheet .box{background:var(--bg);border:1px solid var(--line);border-bottom:0;border-radius:20px 20px 0 0;width:100%;max-width:560px;max-height:85vh;overflow:auto;
+  padding:18px max(16px,env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+#sheet .head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+#sheet .head b{font-size:20px}
+#sheet .head button{padding:8px 16px;background:var(--accent);border-color:var(--accent)}
+#sheet p{margin:0 0 10px;font-size:13px;color:var(--muted)}
+.row{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.row .n{flex:1;font-size:17px}
+.row.hid .n{color:var(--muted);text-decoration:line-through}
+.row button{padding:8px 12px;font-size:14px;color:var(--muted);white-space:nowrap}
+.row button.on{color:var(--fg);border-color:var(--accent);background:#1d3350}
+.row button.star.on{color:#f2c94c;border-color:#f2c94c;background:#3a3220}
 </style>
 </head>
 <body>
 <main>
-  <h1>我的工具</h1>
+  <div class="top"><h1>我的工具</h1><button id="gear" type="button">⚙ 設定</button></div>
+  <h2 id="fav-h" hidden>我的最愛</h2>
+  <div id="fav" hidden style="display:contents"></div>
   <!-- 新工具：加到符合的分類下（或新增 h2 分類），每個分類最新的放最上面 -->
   <h2>上課筆記</h2>
   <a class="tool" href="page-notes/"><b>逐頁筆記</b><span>開啟 PDF 投影片，在每一頁旁邊寫筆記，自動暫存、可多檔切換，寫完輸出成 Word</span></a>
@@ -37,5 +59,67 @@ a.tool span{font-size:14px;color:var(--muted)}
   <h2>創作</h2>
   <a class="tool" href="fluid-art/"><b>流動畫</b><span>倒顏料、用吹風吹開，做出海浪、大理石、細胞紋的流體畫</span></a>
 </main>
+<div id="sheet"><div class="box">
+  <div class="head"><b>設定</b><button id="done" type="button">完成</button></div>
+  <p>按「★」放到最上面的我的最愛；按「隱藏」把不常用的收起來，再按一次就恢復。</p>
+  <div id="list"></div>
+</div></div>
+<script>
+(function(){
+  var KEY='tools-prefs';
+  var prefs={fav:[],hide:[]};
+  try{var o=JSON.parse(localStorage.getItem(KEY)||'{}');if(Array.isArray(o.fav))prefs.fav=o.fav;if(Array.isArray(o.hide))prefs.hide=o.hide}catch(e){}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(prefs))}catch(e){}}
+  var cards=[].slice.call(document.querySelectorAll('main > a.tool'));
+  var tools=cards.map(function(a){
+    var h=a.previousElementSibling;while(h&&h.tagName!=='H2')h=h.previousElementSibling;
+    return {id:a.getAttribute('href'),name:a.querySelector('b').textContent,el:a,h2:h};
+  });
+  var ids=tools.map(function(t){return t.id});
+  prefs.fav=prefs.fav.filter(function(i){return ids.indexOf(i)>=0});
+  prefs.hide=prefs.hide.filter(function(i){return ids.indexOf(i)>=0});
+  var favBox=document.getElementById('fav'),favH=document.getElementById('fav-h');
+  function render(){
+    favBox.innerHTML='';
+    prefs.fav.forEach(function(id){
+      var t=tools[ids.indexOf(id)];favBox.appendChild(t.el.cloneNode(true));
+    });
+    favH.hidden=favBox.hidden=!prefs.fav.length;
+    var shown=new Map();
+    tools.forEach(function(t){
+      var off=prefs.fav.indexOf(t.id)>=0||prefs.hide.indexOf(t.id)>=0;
+      t.el.hidden=off;
+      if(t.h2)shown.set(t.h2,(shown.get(t.h2)||false)||!off);
+    });
+    shown.forEach(function(v,h){h.hidden=!v});
+    renderList();
+  }
+  function toggle(arr,other,id){
+    var i=prefs[arr].indexOf(id);
+    if(i>=0)prefs[arr].splice(i,1);
+    else{prefs[arr].push(id);var j=prefs[other].indexOf(id);if(j>=0)prefs[other].splice(j,1)}
+    save();render();
+  }
+  var list=document.getElementById('list');
+  function renderList(){
+    list.innerHTML='';
+    tools.forEach(function(t){
+      var f=prefs.fav.indexOf(t.id)>=0,hd=prefs.hide.indexOf(t.id)>=0;
+      var r=document.createElement('div');r.className='row'+(hd?' hid':'');
+      var n=document.createElement('span');n.className='n';n.textContent=t.name;
+      var b1=document.createElement('button');b1.type='button';b1.className='star'+(f?' on':'');b1.textContent=f?'★ 最愛':'☆ 最愛';
+      b1.onclick=function(){toggle('fav','hide',t.id)};
+      var b2=document.createElement('button');b2.type='button';b2.className=hd?'on':'';b2.textContent=hd?'已隱藏':'隱藏';
+      b2.onclick=function(){toggle('hide','fav',t.id)};
+      r.appendChild(n);r.appendChild(b1);r.appendChild(b2);list.appendChild(r);
+    });
+  }
+  var sheet=document.getElementById('sheet');
+  document.getElementById('gear').onclick=function(){sheet.classList.add('open')};
+  document.getElementById('done').onclick=function(){sheet.classList.remove('open')};
+  sheet.onclick=function(e){if(e.target===sheet)sheet.classList.remove('open')};
+  render();
+})();
+</script>
 </body>
 </html>
