@@ -70,11 +70,35 @@ label.ck input{width:auto}
 .types button{font-size:14px;padding:10px 4px}
 .types button.on{background:var(--sel);border-color:var(--accent);color:var(--fg)}
 /* 現場畫面 */
+main.wide{max-width:1400px}
 .stage{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:14px;min-height:300px;position:relative}
-.stage .sq{font-size:clamp(22px,4vw,44px);font-weight:700;line-height:1.3;word-break:break-word}
-.stage .cnt{color:var(--muted);font-size:15px}
+.side{display:contents}
+.content{display:flex;flex-direction:column;gap:14px;min-width:0}
 .join{display:flex;gap:14px;align-items:center}
 .join .qr{width:150px;height:150px;background:#fff;border-radius:12px;padding:6px;flex:none}
+.stage .ctl{display:flex;gap:6px;flex-wrap:wrap;order:9}
+.stage.joinOnly .content{display:none}
+.stage.joinOnly .join{flex-direction:column;justify-content:center;text-align:center}
+.stage.joinOnly .join .qr{width:min(55vh,70vw,420px);height:min(55vh,70vw,420px)}
+.stage.joinOnly .join .code{font-size:clamp(34px,7vw,64px)}
+.stage.joinOnly .ctl{justify-content:center}
+@media (min-width:820px){
+  .stage:not(.joinOnly){display:grid;grid-template-columns:clamp(210px,19vw,300px) minmax(0,1fr);gap:28px;align-items:start}
+  .stage:not(.joinOnly) .side{display:flex;flex-direction:column;gap:16px;position:sticky;top:12px;padding-right:22px;border-right:1px solid var(--line);align-self:stretch}
+  .stage:not(.joinOnly) .join{flex-direction:column;align-items:stretch;text-align:center;gap:6px}
+  .stage:not(.joinOnly) .join .qr{width:100%;height:auto;aspect-ratio:1}
+  .stage:not(.joinOnly) .join .code{font-size:clamp(24px,2.4vw,36px)}
+  .stage:not(.joinOnly) .ctl{flex-direction:column;flex-wrap:nowrap}
+  .stage:not(.joinOnly) .ctl button{width:100%;text-align:left;padding:9px 12px;font-size:15px}
+  .stage:not(.joinOnly) .ctl .end{margin-top:6px}
+}
+.stage.fs{min-height:100vh}
+.stage.fs .join .url{display:none}
+.stage.fs.joinOnly .join .url{display:block;font-size:18px}
+.stage.fs .ctl{opacity:.55;transition:opacity .2s}
+.stage.fs .ctl:hover{opacity:1}
+.stage .sq{font-size:clamp(22px,4vw,44px);font-weight:700;line-height:1.3;word-break:break-word}
+.stage .cnt{color:var(--muted);font-size:15px}
 .join .qr svg{width:100%;height:100%;display:block}
 .join .code{font-size:34px;font-weight:800;letter-spacing:.12em}
 .join .url{font-size:13px;color:var(--muted);word-break:break-all}
@@ -92,19 +116,6 @@ label.ck input{width:auto}
 .big-num{font-size:clamp(48px,10vw,110px);font-weight:800;text-align:center;line-height:1}
 .stars{font-size:clamp(26px,5vw,52px);text-align:center;color:var(--gold);letter-spacing:.08em}
 .stage.fs{position:fixed;inset:0;z-index:30;border-radius:0;border:0;padding:calc(20px + env(safe-area-inset-top,0px)) 4vw 20px;overflow:auto;background:var(--wood)}
-.stage.fs .join .qr{width:min(22vh,220px);height:min(22vh,220px)}
-.stage .ctl{display:flex;gap:6px;flex-wrap:wrap}
-.stage.fs .ctl{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));opacity:.35}
-.stage.fs .ctl:hover{opacity:1}
-.stage.fs .join{position:absolute;right:4vw;top:calc(20px + env(safe-area-inset-top,0px));flex-direction:column;gap:4px;text-align:center}
-.stage.fs .join .url{display:none}
-.stage.fs .sq{padding-right:min(26vh,250px)}
-.stage.fs .join .code{font-size:26px}
-.stage.joinOnly .join{flex-direction:column;justify-content:center;flex:1;text-align:center}
-.stage.joinOnly .join .qr{width:min(55vh,60vw,420px);height:min(55vh,60vw,420px)}
-.stage.joinOnly .join .code{font-size:clamp(34px,7vw,64px)}
-.stage.fs.joinOnly .join{position:static}
-.stage.fs.joinOnly .join .url{display:block;font-size:18px}
 /* Q&A */
 .qa{display:flex;flex-direction:column;gap:8px}
 .qrow{display:flex;gap:10px;align-items:flex-start;background:rgba(34,23,15,.55);border:1px solid var(--line);border-radius:14px;padding:12px}
@@ -375,7 +386,7 @@ function host(){
       tabs.appendChild(b);
     });
     body=h('div',{style:'display:flex;flex-direction:column;gap:12px'});
-    root=h('main',null,[
+    root=h('main',{class:S.tab==='live'&&!S.ended?'wide':null},[
       h('header',null,[h('a',{href:'../',style:'color:var(--muted);text-decoration:none;font-size:20px',text:'‹'}),title,S.ended?null:h('button',{class:'end',text:'結束演講',onclick:endTalk}),h('span',{class:'dot',id:'hdot'})]),
       h('div',{class:'muted',id:'hstat'}),
       tabs,body]);
@@ -554,29 +565,31 @@ function host(){
     var old=$('.stage');
     var st=h('div',{class:'stage'+(fs?' fs':'')+(joinOnly||!it&&!S.stageQA?' joinOnly':'')});
     var url=joinUrl(S.sid,S.broker);
-    st.appendChild(h('div',{class:'join'},[h('div',{class:'qr'},[qrSvg(url)]),h('div',null,[h('div',{class:'muted',text:'手機掃描或輸入代碼加入'}),h('div',{class:'code',text:S.sid.toUpperCase()}),h('div',{class:'url',text:url})])]));
+    var side=h('aside',{class:'side'}),content=h('div',{class:'content'});
+    st.appendChild(side);st.appendChild(content);
+    side.appendChild(h('div',{class:'join'},[h('div',{class:'qr'},[qrSvg(url)]),h('div',null,[h('div',{class:'muted',text:'手機掃描或輸入代碼加入'}),h('div',{class:'code',text:S.sid.toUpperCase()}),h('div',{class:'url',text:url})])]));
     if(!joinOnly&&it){
       var r=S.resp[it.id]||{};
-      st.appendChild(h('div',{class:'sq',text:it.q}));
-      st.appendChild(h('div',{class:'cnt',text:Object.keys(r).length+' 人回應'+(it.closed?' · 已停止作答':'')}));
+      content.appendChild(h('div',{class:'sq',text:it.q}));
+      content.appendChild(h('div',{class:'cnt',text:Object.keys(r).length+' 人回應'+(it.closed?' · 已停止作答':'')}));
       var res=summarize(it,r);
       if(it.type==='quiz'){
         if(it.reveal){
-          st.appendChild(renderResult(it,res,true));
+          content.appendChild(renderResult(it,res,true));
           var times=[];Object.keys(r).forEach(function(u){if(r[u]===it.answer)times.push((S.quizTime||{})[it.id+'|'+u]||0)});
           times.sort(function(a,b){return a-b});
-          if(times.length)st.appendChild(h('div',{class:'muted',text:'最快答對：'+times.slice(0,3).map(function(t){return (t/1000).toFixed(1)+' 秒'}).join('、')}));
-        }else st.appendChild(h('div',{class:'big-num',text:Object.keys(r).length+' 人已作答',style:'font-size:clamp(36px,7vw,80px)'}));
-      }else if(S.hideBars)st.appendChild(h('div',{class:'big-num',text:Object.keys(r).length}));
-      else st.appendChild(renderResult(it,res,true));
+          if(times.length)content.appendChild(h('div',{class:'muted',text:'最快答對：'+times.slice(0,3).map(function(t){return (t/1000).toFixed(1)+' 秒'}).join('、')}));
+        }else content.appendChild(h('div',{class:'big-num',text:Object.keys(r).length+' 人已作答',style:'font-size:clamp(36px,7vw,80px)'}));
+      }else if(S.hideBars)content.appendChild(h('div',{class:'big-num',text:Object.keys(r).length}));
+      else content.appendChild(renderResult(it,res,true));
     }else if(!joinOnly&&S.stageQA){
-      st.appendChild(h('div',{class:'sq',text:'提問區'}));
+      content.appendChild(h('div',{class:'sq',text:'提問區'}));
       var list=h('div',{class:'qa'});
       qaList().filter(function(q){return !q.done}).slice(0,8).forEach(function(q){
-        list.appendChild(h('div',{class:'qrow'+(q.pin?' pin':'')},[h('div',{class:'like'},[h('b',{text:q.likes}),'👍']),h('div',{class:'t'},[q.pin?'📌 ':'',q.text,q.name?h('div',{class:'who',text:'— '+q.name}):null])]));
+        licontent.appendChild(h('div',{class:'qrow'+(q.pin?' pin':'')},[h('div',{class:'like'},[h('b',{text:q.likes}),'👍']),h('div',{class:'t'},[q.pin?'📌 ':'',q.text,q.name?h('div',{class:'who',text:'— '+q.name}):null])]));
       });
-      if(!list.children.length)list.appendChild(h('div',{class:'muted',text:'還沒有問題，歡迎掃碼提問'}));
-      st.appendChild(list);
+      if(!list.children.length)licontent.appendChild(h('div',{class:'muted',text:'還沒有問題，歡迎掃碼提問'}));
+      content.appendChild(list);
     }
     var ctl=h('div',{class:'ctl'});
     var idx=it?S.items.indexOf(it):-1;
@@ -597,7 +610,7 @@ function host(){
     }
     function setCurKeep(id){S.cur=id;var x=cur();if(x){x.closed=false;if(x.type==='quiz'&&!x.startedAt)x.startedAt=Date.now()}save();publishAll();renderStage(fs,joinOnly)}
     ctl.appendChild(h('button',{class:'sm end',text:'結束演講',onclick:endTalk}));
-    st.appendChild(ctl);
+    side.appendChild(ctl);
     if(old)old.replaceWith(st);else body.appendChild(st);
   }
   document.addEventListener('fullscreenchange',function(){if(!document.fullscreenElement&&stFs&&S.tab==='live')renderStage(false)});
