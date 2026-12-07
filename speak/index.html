@@ -38,6 +38,7 @@ header h1{font-size:20px;margin:0;flex:1;min-width:0;overflow:hidden;text-overfl
 .tabs::-webkit-scrollbar{display:none}
 .tabs button{flex:none;border-radius:999px;padding:8px 14px;font-size:15px;color:var(--muted)}
 .tabs button.on{color:var(--ink);background:var(--accent);border-color:var(--accent);font-weight:600}
+.setchips .cnum{font-size:12px;opacity:.75;margin-left:2px}
 .badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:var(--bad);color:#fff;font-size:12px;line-height:20px;text-align:center;margin-left:4px}
 h3{margin:0 0 8px;font-size:16px}
 /* 首頁 */
@@ -287,6 +288,16 @@ function host(){
     S.items=S.items.filter(function(it){if(DEMO.indexOf(it.q)>=0){delete S.resp[it.id];if(S.cur===it.id)S.cur=null;return false}return true});
     S.noDemo=true;
   }
+  if(!Array.isArray(S.sets)||!S.sets.length)S.sets=[{name:'題組 1',items:S.items||[]},{name:'題組 2',items:[]},{name:'題組 3',items:[]}];
+  if(!(S.set>=0&&S.set<S.sets.length))S.set=0;
+  S.items=S.sets[S.set].items;
+  function allItems(){var a=[];S.sets.forEach(function(st){a=a.concat(st.items)});return a}
+  function setOf(it){for(var i=0;i<S.sets.length;i++)if(S.sets[i].items.indexOf(it)>=0)return S.sets[i].name;return ''}
+  function switchSet(i){
+    if(i===S.set)return;
+    if(S.cur){S.cur=null}
+    S.set=i;S.items=S.sets[i].items;save();publishAll();render();
+  }
   function save(){store('speak-host',S)}
   save();
   var T=function(x){return PFX+S.sid+'/'+x};
@@ -389,17 +400,17 @@ function host(){
   function newSession(){
     pub(client,T('state'),{title:S.title,ended:true,ts:Date.now()},true);
     S.sid=rid(6);S.resp={};S.qa=[];S.cur=null;S.quizTime={};S.ended=false;
-    S.items.forEach(function(i){i.closed=false;i.reveal=false;i.startedAt=0});
+    allItems().forEach(function(i){i.closed=false;i.reveal=false;i.startedAt=0});
     S.tab='items';save();startConn();render();
   }
   function renderEnded(){
-    var answers=0;S.items.forEach(function(it){answers+=Object.keys(S.resp[it.id]||{}).length});
+    var answers=0;allItems().forEach(function(it){answers+=Object.keys(S.resp[it.id]||{}).length});
     var asked=S.qa.filter(function(q){return !q.rejected}).length;
     body.appendChild(h('div',{class:'card endbox'},[
       h('div',{style:'font-size:44px',text:'👏'}),
       h('div',{style:'font-size:24px;font-weight:700',text:'演講已結束'}),
       h('div',{class:'muted',text:'聽眾手機現在會顯示「演講已結束，謝謝參與」。'}),
-      h('div',{class:'stats'},[h('div',null,[h('b',{text:S.items.length}),'題']),h('div',null,[h('b',{text:answers}),'份回應']),h('div',null,[h('b',{text:asked}),'個提問'])]),
+      h('div',{class:'stats'},[h('div',null,[h('b',{text:allItems().filter(function(it){return Object.keys(S.resp[it.id]||{}).length}).length}),'題有回應']),h('div',null,[h('b',{text:answers}),'份回應']),h('div',null,[h('b',{text:asked}),'個提問'])]),
       h('button',{class:'pri',text:'⬇ 匯出所有結果（Excel 可開）',onclick:exportCsv}),
       h('button',{text:'📄 複製結果摘要文字',onclick:copySummary}),
       h('button',{text:'🆕 開始新的一場（換新代碼、清空回應，題目保留）',onclick:function(){if(confirm('開始新的一場？這場的回應和提問會清空，請先匯出。'))newSession()}}),
@@ -414,6 +425,13 @@ function host(){
       h('div',{class:'muted',style:'margin-top:6px',text:it?('進行中：'+it.q):'目前沒有進行中的題目，聽眾會看到「提問」頁'})
     ]);
     body.appendChild(liveBox);
+    var chips=h('div',{class:'tabs setchips'});
+    S.sets.forEach(function(st,i){
+      chips.appendChild(h('button',{class:i===S.set?'on':'',onclick:function(){
+        if(i!==S.set&&S.cur&&!confirm('目前有題目進行中，切換題組會先結束這題。要切換嗎？'))return;switchSet(i)}},[st.name+' ',h('span',{class:'cnum',text:st.items.length})]));
+    });
+    chips.appendChild(h('button',{class:'ghost',text:'✎ 改名',onclick:function(){var v=prompt('題組名稱',S.sets[S.set].name);if(v&&v.trim()){S.sets[S.set].name=v.trim().slice(0,20);save();render()}}}));
+    body.appendChild(chips);
     var list=h('div',{class:'list'});
     S.items.forEach(function(x,i){
       var live=x.id===S.cur,n=Object.keys(S.resp[x.id]||{}).length;
@@ -665,22 +683,23 @@ function host(){
       h('button',{text:'⬇ 匯出所有結果（Excel 可開）',onclick:exportCsv}),
       h('button',{text:'📄 複製結果摘要文字',onclick:copySummary})]));
     body.appendChild(h('div',{class:'card',style:'display:flex;flex-direction:column;gap:10px'},[
-      h('h3',{text:'題組'}),
-      h('div',{class:'muted',text:'把題目存成檔案，下次演講直接讀進來；也可以拿來備份。'}),
+      h('h3',{text:'題組檔（'+S.sets[S.set].name+'）'}),
+      h('div',{class:'muted',text:'把目前題組存成檔案備份，或把檔案讀進目前題組。要換題組請到「題目」頁上方切換。'}),
       h('div',{class:'row'},[h('button',{class:'grow',text:'💾 存題組檔',onclick:saveSet}),h('button',{class:'grow',text:'📂 讀題組檔',onclick:loadSet})])]));
     body.appendChild(h('div',{class:'card',style:'display:flex;flex-direction:column;gap:10px'},[
       h('h3',{text:'場次'}),
       h('div',{class:'muted',text:'開新場次會換一個新代碼並清空所有回應與提問，題目保留。'}),
       h('button',{text:'🆕 開新場次（保留題目）',onclick:function(){if(confirm('清空回應、提問並換新代碼？'))newSession()}}),
-      h('button',{text:'🧹 只清空回應與提問（代碼不變）',onclick:function(){if(!confirm('清空所有回應與提問？'))return;S.resp={};S.qa=[];S.quizTime={};S.items.forEach(function(i){i.reveal=false;i.startedAt=0});save();publishAll();render()}}),
+      h('button',{text:'🧹 只清空回應與提問（代碼不變）',onclick:function(){if(!confirm('清空所有回應與提問？'))return;S.resp={};S.qa=[];S.quizTime={};allItems().forEach(function(i){i.reveal=false;i.startedAt=0});save();publishAll();render()}}),
       h('div',{class:'muted',text:'連線伺服器（連不上時再換；換了之後聽眾要重新掃碼）'}),bsel]));
     body.appendChild(h('div',{class:'muted',style:'line-height:1.6',html:'說明：聽眾的回應透過免費公開的即時訊息伺服器傳到這個畫面，<b>這個講者頁面要一直開著</b>才會收到與統計；結果存在這台裝置上。代碼是隨機的，但請不要用來收集機密資料。'}));
   }
   function download(name,text,type){var a=h('a',{href:URL.createObjectURL(new Blob([text],{type:type})),download:name});document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1000)}
   function csvCell(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+  function exportItems(){return allItems().filter(function(it){return S.items.indexOf(it)>=0||Object.keys(S.resp[it.id]||{}).length})}
   function exportCsv(){
     var rows=[['題號','類型','題目','項目','數量/內容']];
-    S.items.forEach(function(it,i){
+    exportItems().forEach(function(it,i){
       var r=summarize(it,S.resp[it.id]);
       if(r.counts)it.opts.forEach(function(o,k){rows.push([i+1,TYPES[it.type],it.q,(it.type==='quiz'&&it.answer===k?'✓ ':'')+o,r.counts[k]])});
       else if(r.words)r.words.forEach(function(w){rows.push([i+1,TYPES[it.type],it.q,w[0],w[1]])});
@@ -693,7 +712,7 @@ function host(){
   }
   function copySummary(){
     var out=[S.title];
-    S.items.forEach(function(it,i){
+    exportItems().forEach(function(it,i){
       var r=summarize(it,S.resp[it.id]);out.push('');out.push((i+1)+'. '+it.q+'（'+TYPES[it.type]+'，'+r.total+' 人）');
       if(r.counts)it.opts.forEach(function(o,k){out.push('  '+(it.type==='quiz'&&it.answer===k?'✓ ':'')+o+'：'+r.counts[k])});
       else if(r.words)out.push('  '+r.words.slice(0,20).map(function(w){return w[0]+'('+w[1]+')'}).join('、'));
@@ -706,17 +725,18 @@ function host(){
     if(navigator.clipboard)navigator.clipboard.writeText(text).then(function(){toast('已複製')},function(){prompt('複製下面文字',text)});else prompt('複製下面文字',text);
   }
   function saveSet(){
-    var data={app:'speak',v:1,title:S.title,items:S.items.map(function(it){return {type:it.type,q:it.q,opts:it.opts,showRes:it.showRes,max:it.max,answer:it.answer}})};
-    download((S.title||'題組')+'.json',JSON.stringify(data,null,1),'application/json');
+    var data={app:'speak',v:1,title:S.title,setName:S.sets[S.set].name,items:S.items.map(function(it){return {type:it.type,q:it.q,opts:it.opts,showRes:it.showRes,max:it.max,answer:it.answer}})};
+    download((S.sets[S.set].name||'題組')+'.json',JSON.stringify(data,null,1),'application/json');
   }
   function loadSet(){
     var f=h('input',{type:'file',accept:'.json,application/json'});
     f.onchange=function(){var file=f.files[0];if(!file)return;file.text().then(function(t){
       var d=parse(t);if(!d||!Array.isArray(d.items)){toast('檔案格式不對');return}
       var items=d.items.filter(function(x){return x&&TYPES[x.type]&&x.q}).map(function(x){return {id:rid(8),type:x.type,q:String(x.q),opts:Array.isArray(x.opts)?x.opts.map(String):[],showRes:x.showRes!==false,max:x.max||3,answer:x.answer}});
-      var replace=S.items.length&&confirm('讀到 '+items.length+' 題。\n按「確定」取代目前題目，按「取消」加在後面。');
-      if(replace){S.items=items;S.resp={};S.cur=null}else S.items=S.items.concat(items);
-      if(d.title&&replace)S.title=d.title;
+      var replace=S.items.length&&confirm('讀到 '+items.length+' 題。\n按「確定」取代「'+S.sets[S.set].name+'」的題目，按「取消」加在後面。');
+      if(replace){S.items.forEach(function(it){delete S.resp[it.id];if(S.cur===it.id)S.cur=null});S.items.length=0}
+      items.forEach(function(it){S.items.push(it)});
+      if(d.setName&&replace)S.sets[S.set].name=String(d.setName).slice(0,20);
       save();publishAll();S.tab='items';render();toast('已讀入 '+items.length+' 題');
     })};
     f.click();
