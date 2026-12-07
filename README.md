@@ -2,6 +2,7 @@
 
 個人網頁工具集，透過 GitHub Pages 發佈：https://slufergo-gh.github.io/tools/
 
+- `speak/` 演講互動（聽眾掃 QR 投票、文字雲、評分、搶答、提問按讚，題數不限，附計時器）
 - `voice-note/` 行車語音筆記
 - `remote-camera/` 遙控相機
 - `megaphone/` 手機擴音器（手機收音、藍牙喇叭播出，自動防嘯叫）
