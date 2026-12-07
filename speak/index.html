@@ -586,9 +586,9 @@ function host(){
       content.appendChild(h('div',{class:'sq',text:'提問區'}));
       var list=h('div',{class:'qa'});
       qaList().filter(function(q){return !q.done}).slice(0,8).forEach(function(q){
-        licontent.appendChild(h('div',{class:'qrow'+(q.pin?' pin':'')},[h('div',{class:'like'},[h('b',{text:q.likes}),'👍']),h('div',{class:'t'},[q.pin?'📌 ':'',q.text,q.name?h('div',{class:'who',text:'— '+q.name}):null])]));
+        list.appendChild(h('div',{class:'qrow'+(q.pin?' pin':'')},[h('div',{class:'like'},[h('b',{text:q.likes}),'👍']),h('div',{class:'t'},[q.pin?'📌 ':'',q.text,q.name?h('div',{class:'who',text:'— '+q.name}):null])]));
       });
-      if(!list.children.length)licontent.appendChild(h('div',{class:'muted',text:'還沒有問題，歡迎掃碼提問'}));
+      if(!list.children.length)list.appendChild(h('div',{class:'muted',text:'還沒有問題，歡迎掃碼提問'}));
       content.appendChild(list);
     }
     var ctl=h('div',{class:'ctl'});
