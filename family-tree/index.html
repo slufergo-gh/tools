@@ -288,7 +288,7 @@ function tidy(){
           if(nlo<nhi)hit=i===lo;else if(nhi<nlo)hit=i===hi-1;else hit=i===Math.floor((lo+hi-1)/2)}
         if(hit)ks.forEach(function(k){need+=kidW(k)});
       });
-      gaps.push(Math.max(SLOT,need*SLOT*0.9));
+      gaps.push(Math.max(SLOT,(need-1)*SLOT*0.85));
     }
     var w=gaps.reduce(function(s,v){return s+v},0),acc=-w/2;bl.w=w;bl.off=[acc];
     gaps.forEach(function(gp){acc+=gp;bl.off.push(acc)});
@@ -395,7 +395,8 @@ function householdLoops(hm){
   function segD(px,py,ax,ay,bx,by){var dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/l)):0;return Math.hypot(px-ax-t*dx,py-ay-t*dy)}
   var CY=16, bridges=[];
   for(var i=0;i<hm.length;i++)for(var j=i+1;j<hm.length;j++){
-    var a=hm[i],b=hm[j];if(Math.hypot(a.x-b.x,a.y-b.y)>2.2*SLOT+ROW*0.2)continue;
+    var a=hm[i],b=hm[j],same=Math.abs(a.y-b.y)<ROW/2;
+    if(same?Math.abs(a.x-b.x)>2.2*SLOT:(Math.abs(a.y-b.y)>ROW*1.5||Math.abs(a.x-b.x)>SLOT*0.6))continue;
     if(others.some(function(o){return segD(o.x,o.y+CY,a.x,a.y+CY,b.x,b.y+CY)<42}))continue;
     bridges.push([a.x,a.y+CY,b.x,b.y+CY]);
   }
