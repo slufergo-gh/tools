@@ -72,7 +72,7 @@ textarea{min-height:60px;resize:vertical}
 </div>
 <div id="stage">
   <svg id="svg" xmlns="http://www.w3.org/2000/svg"><g id="world"></g></svg>
-  <div id="empty"><button class="pri" id="start" type="button">＋ 新增本人</button><p>從本人開始，點人物就能加父母、配偶、子女、兄弟姊妹<br>拖動人物可移動，雙指縮放、拖空白處移動畫面</p></div>
+  <div id="empty"><button class="pri" id="start" type="button">＋ 新增案主</button><p>從案主開始，點人物就能加父母、配偶、子女、兄弟姊妹<br>拖動人物可移動，雙指縮放、拖空白處移動畫面</p></div>
   <div id="zoom"><button id="zin" type="button">＋</button><button id="zout" type="button">－</button><button id="zfit" type="button" title="全部顯示">⤢</button></div>
   <div id="hint"></div>
 </div>
@@ -158,7 +158,7 @@ function name(p){return p.name||(p.sex==='m'?'男':p.sex==='f'?'女':'未命名'
 /* ---------- actions ---------- */
 function addSelf(){
   snapshot();
-  var p=makePerson({self:true,sex:'m',name:'本人'});
+  var p=makePerson({self:true,sex:'m',name:'案主'});
   commit();fit();select(p.id);
 }
 function addParents(p){
@@ -491,25 +491,31 @@ function draw(target,forExport){
       var xs=ks.map(function(k){return k.x}).concat([mx]);
       el('path',{d:'M'+mx+' '+uy+'V'+cy},lines);
       el('path',{d:'M'+Math.min.apply(null,xs)+' '+cy+'H'+Math.max.apply(null,xs)},lines);
-      ks.forEach(function(k){var pe=el('path',{d:'M'+k.x+' '+cy+'V'+(k.y-R-(k.self?5:0))},lines);if(k.adopted)pe.setAttribute('stroke-dasharray','5 4')});
+      ks.forEach(function(k){var pe=el('path',{d:'M'+k.x+' '+cy+'V'+(k.y-R-(k.self&&C.selfStyle!=='fill'?5:0))},lines);if(k.adopted)pe.setAttribute('stroke-dasharray','5 4')});
     }
   });
   C.people.forEach(function(p){
     var g=el('g',{transform:'translate('+p.x+' '+p.y+')'},target);
     if(!forExport)g.dataset.p=p.id;
     if(selId===p.id&&!forExport)el('circle',{r:R+12,fill:'#2f80ed',opacity:.18},g);
-    var fill=p.ill?'#555':'#fff', col=p.ill?'#fff':'#222';
+    var selfFill=p.self&&C.selfStyle==='fill', halfIll=p.ill&&C.selfStyle==='fill'&&!p.self;
+    var dark=selfFill||(p.ill&&!halfIll);
+    var fill=selfFill?'#222':(p.ill&&!halfIll)?'#555':'#fff', col=dark?'#fff':'#222';
     function shape(r,f){
       if(p.sex==='m')return el('rect',{x:-r,y:-r,width:r*2,height:r*2,fill:f,stroke:'#222','stroke-width':2},g);
       if(p.sex==='f')return el('circle',{r:r,fill:f,stroke:'#222','stroke-width':2},g);
       return el('path',{d:'M0 '+(-r-4)+'L'+(r+4)+' 0L0 '+(r+4)+'L'+(-r-4)+' 0Z',fill:f,stroke:'#222','stroke-width':2},g);
     }
-    if(p.self)shape(R+5,'#fff');
+    if(p.self&&!selfFill)shape(R+5,'#fff');
     shape(R,fill);
-    if(p.dead){var d=R*0.95;el('path',{d:'M'+(-d)+' '+(-d)+'L'+d+' '+d+'M'+d+' '+(-d)+'L'+(-d)+' '+d,stroke:p.ill?'#fff':'#222','stroke-width':2},g)}
+    if(halfIll){ // illness = left half shaded when the client is drawn filled
+      var hp=p.sex==='m'?'M0 '+(-R)+'H'+(-R)+'V'+R+'H0Z':p.sex==='f'?'M0 '+(-R)+'A'+R+' '+R+' 0 0 0 0 '+R+'Z':'M0 '+(-R-4)+'L'+(-R-4)+' 0L0 '+(R+4)+'Z';
+      el('path',{d:hp,fill:'#555',stroke:'#222','stroke-width':2},g);
+    }
+    if(p.dead){var d=R*0.95;el('path',{d:'M'+(-d)+' '+(-d)+'L'+d+' '+d+'M'+d+' '+(-d)+'L'+(-d)+' '+d,stroke:dark?'#fff':'#222','stroke-width':2},g)}
     var a=age(p);
     if(a&&!p.dead){var t=el('text',{y:6,'text-anchor':'middle','font-size':17,fill:col,'font-weight':600},g);t.textContent=a}
-    var ny=R+(p.self?5:0)+30;
+    var ny=R+(p.self&&!selfFill?5:0)+30;
     var tn=el('text',{y:ny,'text-anchor':'middle','font-size':15,fill:'#111','font-weight':600,stroke:'#fff','stroke-width':5,'paint-order':'stroke','stroke-linejoin':'round'},g);
     tn.textContent=p.name||'';
     var yr=years(p),extra=[];
@@ -642,13 +648,21 @@ function select(id){
   dy.oninput=function(){touch();p.death=dy.value.trim();if(p.death&&!p.dead){p.dead=true;render();}save();draw(world,false)};c2.appendChild(dy);
   div('lab',sheet,'標記');
   var ck=div('chk',sheet);
-  [['self','本人（雙框）'],['dead','已過世 ✕'],['home','同住（圈起來）'],['ill','疾病／特殊（塗滿）']].forEach(function(o){
+  [['self','案主'],['dead','已過世 ✕'],['home','同住（圈起來）'],['ill','疾病／特殊（塗滿）']].forEach(function(o){
     ck.appendChild(btn(o[1],function(){
       snapshot();
       if(o[0]==='self'&&!p.self)C.people.forEach(function(q){q.self=false});
       p[o[0]]=!p[o[0]];commit();select(id);
     },p[o[0]]?'on':''));
   });
+  if(p.self){
+    div('lab',sheet,'案主畫法（整張圖）');
+    var ss=div('seg',sheet);
+    [['double','雙層框'],['fill','塗黑']].forEach(function(o){
+      ss.appendChild(btn(o[1],function(){snapshot();C.selfStyle=o[0];commit();select(id)},(C.selfStyle||'double')===o[0]?'on':''));
+    });
+    if(C.selfStyle==='fill')div('small',sheet,'案主塗黑時，其他人的「疾病／特殊」改成塗一半，才分得出來。');
+  }
   if(p.pu)ck.appendChild(btn('收養（虛線）',function(){snapshot();p.adopted=!p.adopted;commit();select(id)},p.adopted?'on':''));
   div('lab',sheet,'備註（會顯示在名字下面，例如：職業、疾病、同住）');
   var nt=document.createElement('textarea');nt.value=p.note;nt.placeholder='一行一項';
@@ -777,20 +791,20 @@ function openFile(){
 function legend(){
   openModal('符號說明',function(box){
     var d=div('legend',box);
-    d.innerHTML='<svg viewBox="0 0 340 300" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif" font-size="13" fill="none" stroke="#222" stroke-width="2">'+
+    d.innerHTML='<svg viewBox="0 0 340 326" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif" font-size="13" fill="none" stroke="#222" stroke-width="2">'+
     '<rect x="14" y="14" width="30" height="30" fill="#fff"/><text x="54" y="34" fill="#222" stroke="none">男</text>'+
     '<circle cx="129" cy="29" r="15" fill="#fff"/><text x="152" y="34" fill="#222" stroke="none">女</text>'+
     '<path d="M234 10L253 29L234 48L215 29Z" fill="#fff"/><text x="262" y="34" fill="#222" stroke="none">性別不詳</text>'+
-    '<rect x="10" y="66" width="38" height="38" fill="#fff"/><rect x="14" y="70" width="30" height="30" fill="#fff"/><text x="54" y="90" fill="#222" stroke="none">本人</text>'+
-    '<circle cx="129" cy="85" r="15" fill="#fff"/><path d="M115 71L143 99M143 71L115 99"/><text x="152" y="90" fill="#222" stroke="none">過世</text>'+
+    '<rect x="10" y="66" width="38" height="38" fill="#fff"/><rect x="14" y="70" width="30" height="30" fill="#fff"/><rect x="56" y="70" width="30" height="30" fill="#222"/><text x="20" y="122" fill="#222" stroke="none">案主（雙框或塗黑）</text>'+
+    '<circle cx="139" cy="85" r="15" fill="#fff"/><path d="M125 71L153 99M153 71L125 99"/><text x="162" y="90" fill="#222" stroke="none">過世</text>'+
     '<rect x="219" y="70" width="30" height="30" fill="#555"/><text x="262" y="90" fill="#222" stroke="none">疾病／特殊</text>'+
-    '<path d="M20 130V150H90V130"/><text x="100" y="148" fill="#222" stroke="none">結婚</text>'+
+    '<g transform="translate(0 26)"><path d="M20 130V150H90V130"/><text x="100" y="148" fill="#222" stroke="none">結婚</text>'+
     '<path d="M180 130V150H250V130"/><path d="M207 159L215 141M215 159L223 141"/><text x="260" y="148" fill="#222" stroke="none">離婚</text>'+
     '<path d="M20 180V200H90V180"/><path d="M51 209L59 191"/><text x="100" y="198" fill="#222" stroke="none">分居</text>'+
     '<path d="M180 180V200H250V180" stroke-dasharray="6 5"/><text x="260" y="198" fill="#222" stroke="none">同居</text>'+
     '<path d="M55 230V250M20 250H90M20 250V270M90 250V270" /><path d="M55 250V270" stroke-dasharray="5 4"/><text x="100" y="268" fill="#222" stroke="none">子女（虛線＝收養）</text>'+
     '<rect x="230" y="232" width="96" height="56" rx="24"/><text x="248" y="265" fill="#222" stroke="none">同住家人</text>'+
-    '</svg>';
+    '</g></svg>';
     div('small',d,'<p>符號裡的數字是年齡（用出生年自動算）。點婚姻線可以改成離婚、分居、同居。</p>');
   });
 }
