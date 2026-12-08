@@ -30,6 +30,7 @@ button.danger{color:#ff8a80}
 #empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#555;pointer-events:none}
 #empty button{pointer-events:auto;font-size:18px;padding:14px 24px;color:#fff}
 #empty p{margin:0;font-size:14px;color:#888;text-align:center;line-height:1.6}
+#addtxt{position:absolute;left:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));padding:10px 14px;font-size:15px;background:#fff;color:#333;border-color:#ccc;box-shadow:0 1px 4px rgba(0,0,0,.15)}
 #zoom{position:absolute;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px}
 #zoom button{width:44px;height:44px;padding:0;font-size:20px;background:#fff;color:#333;border-color:#ccc;box-shadow:0 1px 4px rgba(0,0,0,.15)}
 #mode{position:absolute;left:8px;right:8px;top:8px;z-index:3;background:#1d3350;color:#fff;border:1px solid var(--accent);border-radius:14px;
@@ -68,8 +69,11 @@ textarea{min-height:60px;resize:vertical}
 #strip hr{border:0;border-top:1px solid var(--line);margin:3px 0;width:100%}
 #strip button:disabled{opacity:.35}
 #stage{left:calc(66px + env(safe-area-inset-left,0px))}
+#psheet{left:calc(66px + env(safe-area-inset-left,0px));border-left:1px solid var(--line);border-radius:18px 0 0 0;padding-left:12px}
+#addtxt{display:none}
 @media (min-width:760px){
   #strip{display:none}
+  #addtxt{display:block}
   #psheet{display:block!important;left:0;right:auto;top:calc(53px + env(safe-area-inset-top,0px));width:320px;max-height:none;margin:0;
     border-radius:0;border-top:0;border-right:1px solid var(--line);box-shadow:none;padding-left:max(14px,env(safe-area-inset-left,0px))}
   #psheet .head .pri{display:none}
@@ -97,6 +101,7 @@ textarea{min-height:60px;resize:vertical}
 <div id="stage">
   <svg id="svg" xmlns="http://www.w3.org/2000/svg"><g id="world"></g></svg>
   <div id="empty"><button class="pri" id="start" type="button">＋ 新增案主</button><p>從案主開始，點人物就能加父母、配偶、子女、兄弟姊妹<br>拖動人物可移動，雙指縮放、拖空白處移動畫面</p></div>
+  <button id="addtxt" type="button">＋ 文字方塊</button>
   <div id="zoom"><button id="zin" type="button">＋</button><button id="zout" type="button">－</button><button id="zfit" type="button" title="全部顯示">⤢</button></div>
   <div id="hint"></div>
   <div id="mode" hidden><span id="modetxt"></span><button id="modeclr" type="button">清除</button><button id="modeok" class="pri" type="button">完成</button></div>
@@ -129,12 +134,13 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}}
 function commit(){save();render()}
 $('undo').onclick=function(){
   if(!undoStack.length){hint('沒有可以復原的了');return}
-  var d=JSON.parse(undoStack.pop());C.people=d.people;C.unions=d.unions;C.title=d.title;
+  var d=JSON.parse(undoStack.pop());C.people=d.people;C.unions=d.unions;C.title=d.title;C.notes=d.notes||[];C.selfStyle=d.selfStyle;
   deselect();commit();
 };
 
 /* ---------- model helpers ---------- */
 function P(id){for(var i=0;i<C.people.length;i++)if(C.people[i].id===id)return C.people[i];return null}
+function N(id){var a=C.notes||[];for(var i=0;i<a.length;i++)if(a[i].id===id)return a[i];return null}
 function U(id){for(var i=0;i<C.unions.length;i++)if(C.unions[i].id===id)return C.unions[i];return null}
 function unionsOf(id){return C.unions.filter(function(u){return u.a===id||u.b===id})}
 function kids(uId){return C.people.filter(function(p){return p.pu===uId}).sort(function(a,b){return a.x-b.x})}
@@ -480,7 +486,7 @@ function hull(pts){
   pts.slice().reverse().forEach(function(p){while(up.length>=2&&cr(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p)});
   up.pop();lo.pop();return lo.concat(up);
 }
-var selId=null, selU=null;
+var selId=null, selU=null, selN=null;
 function draw(target,forExport){
   while(target.firstChild)target.removeChild(target.firstChild);
   var LC='#222';
@@ -546,6 +552,16 @@ function draw(target,forExport){
       });
     }
   });
+  (C.notes||[]).forEach(function(n){
+    var g=el('g',{transform:'translate('+n.x+' '+n.y+')'},target);
+    if(!forExport)g.dataset.n=n.id;
+    var ls=(n.text||'（空白文字方塊）').split('\n'),fs=13,lh=18;
+    var w=Math.max.apply(null,ls.map(function(l){var c=0;for(var i=0;i<l.length;i++)c+=l.charCodeAt(i)>255?1:0.55;return c}))*fs+20,h=ls.length*lh+12;
+    n._w=w;n._h=h;
+    if(selN===n.id&&!forExport)el('rect',{x:-w/2-5,y:-h/2-5,width:w+10,height:h+10,rx:8,fill:'#2f80ed',opacity:.18},g);
+    el('rect',{x:-w/2,y:-h/2,width:w,height:h,rx:4,fill:'#fff',stroke:'#222','stroke-width':1.5},g);
+    ls.forEach(function(l,i){var t=el('text',{x:-w/2+10,y:-h/2+6+lh*(i+1)-4,'font-size':fs,fill:n.text?'#111':'#999'},g);t.textContent=l});
+  });
   C.people.forEach(function(p){
     var g=el('g',{transform:'translate('+p.x+' '+p.y+')'},target);
     if(!forExport)g.dataset.p=p.id;
@@ -589,15 +605,16 @@ function render(){
   applyView();
   renderStrip();
   if(homeMode){if(WIDE.matches)homePanel()}
-  else if(WIDE.matches&&!selU){var t=target();if(t&&!sheet.contains(document.activeElement))renderPerson(t.id);else if(!t)panelEmpty()}
+  else if(WIDE.matches&&!selU&&!selN){var t=target();if(t&&!sheet.contains(document.activeElement))renderPerson(t.id);else if(!t)panelEmpty()}
 }
 
 /* ---------- view: pan / zoom ---------- */
 var view={x:0,y:0,s:1};
 function applyView(){world.setAttribute('transform','translate('+view.x+' '+view.y+') scale('+view.s+')')}
 function bbox(){
-  if(!C.people.length)return null;
+  if(!C.people.length&&!(C.notes||[]).length)return null;
   var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  (C.notes||[]).forEach(function(n){var w=(n._w||120)/2+10,h=(n._h||30)/2+10;x0=Math.min(x0,n.x-w);x1=Math.max(x1,n.x+w);y0=Math.min(y0,n.y-h);y1=Math.max(y1,n.y+h)});
   C.people.forEach(function(p){x0=Math.min(x0,p.x-R-40);x1=Math.max(x1,p.x+R+40);y0=Math.min(y0,p.y-R-30);
     var lines=1+(years(p)?1:0)+(p.note?p.note.split('\n').length:0);y1=Math.max(y1,p.y+R+30+lines*16)});
   return {x:x0,y:y0,w:x1-x0,h:y1-y0};
@@ -631,8 +648,10 @@ svg.addEventListener('pointerdown',function(e){
     pinch={d:Math.hypot(a.x-b.x,a.y-b.y),cx:(a.x+b.x)/2,cy:(a.y+b.y)/2};return;
   }
   var t=e.target, pg=t.closest&&t.closest('[data-p]'), ug=t.dataset&&t.dataset.u;
-  drag={start:local(e),last:local(e),moved:false,p:pg?P(pg.dataset.p):null,u:ug||null};
+  var ng=t.closest&&t.closest('[data-n]');
+  drag={start:local(e),last:local(e),moved:false,p:pg?P(pg.dataset.p):null,u:ug||null,n:ng?N(ng.dataset.n):null};
   if(drag.p){drag.ox=drag.p.x;drag.oy=drag.p.y}
+  if(drag.n){drag.ox=drag.n.x;drag.oy=drag.n.y}
 });
 svg.addEventListener('pointermove',function(e){
   if(!ptrs[e.pointerId])return;
@@ -646,13 +665,16 @@ svg.addEventListener('pointermove',function(e){
   if(!drag)return;
   var pt=local(e);
   if(!drag.moved&&Math.hypot(pt.x-drag.start.x,pt.y-drag.start.y)>7){
-    drag.moved=true;if(drag.p)snapshot();
+    drag.moved=true;if(drag.p||drag.n)snapshot();
   }
   if(!drag.moved)return;
   if(drag.p){
     var dx=(pt.x-drag.start.x)/view.s,dy=(pt.y-drag.start.y)/view.s;
     drag.p.x=Math.round((drag.ox+dx)/8)*8;
     drag.p.y=Math.round((drag.oy+dy)/(ROW/2))*(ROW/2);
+    draw(world,false);
+  }else if(drag.n){
+    drag.n.x=Math.round(drag.ox+(pt.x-drag.start.x)/view.s);drag.n.y=Math.round(drag.oy+(pt.y-drag.start.y)/view.s);
     draw(world,false);
   }else{
     view.x+=pt.x-drag.last.x;view.y+=pt.y-drag.last.y;applyView();
@@ -664,8 +686,9 @@ function up(e){
   delete ptrs[e.pointerId];
   if(pinch){if(Object.keys(ptrs).length<2)pinch=null;drag=null;return}
   if(!drag)return;
-  if(homeMode&&!drag.moved){if(drag.p){snapshot();drag.p.home=!drag.p.home;commit();modeText()}drag=null;return}
-  if(drag.moved){if(drag.p)endPersonDrag()}
+  if(homeMode&&!drag.moved&&!drag.n){if(drag.p){snapshot();drag.p.home=!drag.p.home;commit();modeText()}drag=null;return}
+  if(drag.moved){if(drag.p||drag.n)endPersonDrag()}
+  else if(drag.n)selectNote(drag.n.id);
   else if(drag.p)select(drag.p.id,true);
   else if(drag.u)selectUnion(drag.u);
   else deselect();
@@ -680,17 +703,36 @@ var WIDE=window.matchMedia('(min-width:760px)');
 function selfP(){for(var i=0;i<C.people.length;i++)if(C.people[i].self)return C.people[i];return C.people[0]||null}
 function target(){return P(selId)||selfP()}
 function closeSheet(){ // phone: hide the sheet but keep the selection for the left toolbar
-  selU=null;if(!P(selId))selId=null;
+  selU=null;selN=null;if(!P(selId))selId=null;
   if(WIDE.matches){var t=target();if(t)renderPerson(t.id);else panelEmpty()}else sheet.hidden=true;
   draw(world,false);renderStrip();
 }
 function deselect(){selId=null;selU=null;closeSheet()}
 function panelEmpty(){sheet.innerHTML='';div('small',sheet,'<p>按畫面中間的「＋ 新增案主」開始。</p>')}
 function select(id,open){
-  selId=id;selU=null;if(!P(id)){deselect();return}
+  selId=id;selU=null;selN=null;if(!P(id)){deselect();return}
   if(WIDE.matches||open||!sheet.hidden)renderPerson(id);else{draw(world,false);ensureVisible(P(id).x,P(id).y)}
   renderStrip();
 }
+function addNote(){
+  snapshot();C.notes=C.notes||[];
+  var W=svg.clientWidth,H=svg.clientHeight,c=toWorld({x:W/2,y:Math.min(H/2,H-140)});
+  var n={id:uid(),x:Math.round(c.x),y:Math.round(c.y),text:''};C.notes.push(n);
+  commit();selectNote(n.id,true);
+}
+function selectNote(id,focus){
+  var n=N(id);if(!n)return;selN=id;selU=null;selId=null;draw(world,false);renderStrip();
+  sheet.innerHTML='';sheet.hidden=false;
+  var head=div('head',sheet);var hb=document.createElement('b');hb.textContent='文字方塊';head.appendChild(hb);
+  head.appendChild(btn('完成',closeSheet,'pri'));
+  div('small',sheet,'<p>寫特殊狀況或補充說明，可以拖到圖上任何位置。</p>');
+  var ta=document.createElement('textarea');ta.value=n.text;ta.placeholder='例：案主與母親關係緊張，目前由外婆照顧';ta.style.minHeight='110px';
+  var sn=false;ta.oninput=function(){if(!sn){snapshot();sn=true}n.text=ta.value;save();draw(world,false)};sheet.appendChild(ta);
+  var g=div('grid',sheet);g.style.marginTop='12px';
+  g.appendChild(btn('刪除這個文字方塊',function(){snapshot();C.notes=C.notes.filter(function(x){return x.id!==id});selN=null;commit();closeSheet();hint('已刪除，可按復原')},'danger'));
+  if(focus)setTimeout(function(){ta.focus()},50);
+}
+$('addtxt').onclick=addNote;
 var homeMode=false;
 function startHome(){
   if(!C.people.length)return;
@@ -741,6 +783,7 @@ function renderStrip(){
   });
   st.appendChild(document.createElement('hr'));
   sb('◯ 同住圈',startHome);
+  st.appendChild(btn('＋文字',addNote));
   sb('✎ 資料',function(p){personTab='info';select(p.id,true)});
 }
 function childFor(p,sex){
@@ -850,7 +893,7 @@ function pickUnion(p,us,cb){
   });
 }
 function selectUnion(id){
-  var u=U(id);if(!u)return;selU=id;selId=null;draw(world,false);
+  var u=U(id);if(!u)return;selU=id;selN=null;selId=null;draw(world,false);
   var a=P(u.a),b=P(u.b);
   sheet.innerHTML='';sheet.hidden=false;
   var head=div('head',sheet);var hb=document.createElement('b');hb.textContent=(a?name(a):'?')+' ＆ '+(b?name(b):'?');head.appendChild(hb);
@@ -907,7 +950,7 @@ $('menu').onclick=function(){
     g.appendChild(btn('存成檔案',saveFile));
     g.appendChild(btn('開啟檔案',openFile));
     g.appendChild(btn('符號說明',legend));
-    g.appendChild(btn('清空這張',function(){if(!C.people.length)return;snapshot();C.people=[];C.unions=[];closeModal();closeSheet();commit()},'danger'));
+    g.appendChild(btn('清空這張',function(){if(!C.people.length)return;snapshot();C.people=[];C.unions=[];C.notes=[];closeModal();closeSheet();commit()},'danger'));
     div('small',box,'<p>資料只存在這支手機的瀏覽器裡。要換手機或備份，用「存成檔案」，再到另一邊「開啟檔案」。</p>');
   });
 };
