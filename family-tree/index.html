@@ -23,7 +23,7 @@ button.danger{color:#ff8a80}
   padding:calc(8px + env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) 8px max(10px,env(safe-area-inset-left,0px));
   background:var(--bg);border-bottom:1px solid var(--line)}
 #top a{color:var(--muted);text-decoration:none;font-size:22px;padding:0 4px}
-#title{flex:1;min-width:0;font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:none;border:0;text-align:left;padding:6px 2px}
+#title{flex:1;min-width:0;font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:none;border:0;text-align:right;padding:6px 4px}
 #top button{padding:7px 10px;font-size:14px;white-space:nowrap}
 #stage{position:fixed;left:0;right:0;bottom:0;top:calc(53px + env(safe-area-inset-top,0px));background:#fff;touch-action:none;overflow:hidden}
 #svg{width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none}
@@ -76,27 +76,35 @@ textarea{min-height:60px;resize:vertical}
   #addtxt{display:block}
   #psheet{display:block!important;left:0;right:auto;top:calc(53px + env(safe-area-inset-top,0px));width:320px;max-height:none;margin:0;
     border-radius:0;border-top:0;border-right:1px solid var(--line);box-shadow:none;padding-left:max(14px,env(safe-area-inset-left,0px))}
-  #psheet .head .pri{display:none}
   #stage{left:320px}
 }
 .list .it{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
 .list .it .n{flex:1;min-width:0;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .list .it.cur .n{color:#7fb3ff;font-weight:600}
 .legend svg{background:#fff;border-radius:10px;width:100%;height:auto}
-.tabs{display:flex;gap:0;margin:12px 0 2px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.tabs button{flex:1;border:0;border-radius:0;padding:10px 4px;font-size:15px;background:var(--panel);color:var(--muted)}
-.tabs button.on{background:var(--accent);color:#fff}
+.tabs{display:flex;gap:6px;margin:14px 0 0;padding:0 2px}
+.tabs button{flex:1;border:1px solid var(--line);border-bottom:0;border-radius:12px 12px 0 0;padding:10px 4px;font-size:15px;background:#0a0e11;color:var(--muted)}
+.tabs button[data-t=add].on{background:#1f4f8f;border-color:#3b82f6;color:#fff;font-weight:600}
+.tabs button[data-t=info].on{background:#6b4513;border-color:#e0952f;color:#fff;font-weight:600}
+.pane{border:1px solid;border-radius:0 0 14px 14px;padding:12px 10px 14px;margin-bottom:6px}
+.pane.add{background:#132338;border-color:#3b82f6}
+.pane.info{background:#2a1d0c;border-color:#e0952f}
+.pane .lab:first-child{margin-top:0}
+.pane button{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.16)}
+.pane button.on{background:rgba(255,255,255,.22);border-color:#fff}
+.pane input,.pane textarea{background:rgba(0,0,0,.28);border-color:rgba(255,255,255,.16)}
+.head .x{padding:8px 12px;font-size:14px;color:var(--fg)}
 .small{font-size:13px;color:var(--muted);line-height:1.6}
 </style>
 </head>
 <body>
 <div id="top">
   <a href="../" title="回工具首頁">‹</a>
-  <button id="title" type="button">家系圖</button>
+  <button id="menu" type="button">☰</button>
   <button id="undo" type="button">↶ 復原</button>
   <button id="tidy" type="button">整理</button>
   <button id="out" type="button">輸出</button>
-  <button id="menu" type="button">☰</button>
+  <button id="title" type="button">家系圖</button>
 </div>
 <div id="stage">
   <svg id="svg" xmlns="http://www.w3.org/2000/svg"><g id="world"></g></svg>
@@ -605,7 +613,7 @@ function render(){
   applyView();
   renderStrip();
   if(homeMode){if(WIDE.matches)homePanel()}
-  else if(WIDE.matches&&!selU&&!selN){var t=target();if(t&&!sheet.contains(document.activeElement))renderPerson(t.id);else if(!t)panelEmpty()}
+  else if(WIDE.matches&&!selU&&!selN){if(sheet.contains(document.activeElement)&&P(selId)){}else if(P(selId))renderPerson(selId);else panelEmpty()}
 }
 
 /* ---------- view: pan / zoom ---------- */
@@ -704,11 +712,22 @@ function selfP(){for(var i=0;i<C.people.length;i++)if(C.people[i].self)return C.
 function target(){return P(selId)||selfP()}
 function closeSheet(){ // phone: hide the sheet but keep the selection for the left toolbar
   selU=null;selN=null;if(!P(selId))selId=null;
-  if(WIDE.matches){var t=target();if(t)renderPerson(t.id);else panelEmpty()}else sheet.hidden=true;
+  if(WIDE.matches){if(P(selId))renderPerson(selId);else panelEmpty()}else sheet.hidden=true;
   draw(world,false);renderStrip();
 }
 function deselect(){selId=null;selU=null;closeSheet()}
-function panelEmpty(){sheet.innerHTML='';div('small',sheet,'<p>按畫面中間的「＋ 新增案主」開始。</p>')}
+function panelEmpty(){
+  sheet.innerHTML='';
+  if(!C.people.length){div('small',sheet,'<p>按畫面中間的「＋ 新增案主」開始。</p>');return}
+  var head=div('head',sheet);var hb=document.createElement('b');hb.textContent='沒有選取';head.appendChild(hb);
+  div('small',sheet,'<p>點圖上的人來編輯或加家人；點空白處或按「取消選取」回到這裡。</p>');
+  var g=div('grid',sheet);
+  var s=selfP();if(s)g.appendChild(btn('選取案主',function(){select(s.id)}));
+  g.appendChild(btn('◯ 同住圈',startHome));
+  g.appendChild(btn('＋ 文字方塊',addNote));
+  g.appendChild(btn('整理排列',tidy));
+  div('small',sheet,'<p>目前 '+C.people.length+' 人'+((C.notes||[]).length?'、'+C.notes.length+' 個文字方塊':'')+'。</p>');
+}
 function select(id,open){
   selId=id;selU=null;selN=null;if(!P(id)){deselect();return}
   if(WIDE.matches||open||!sheet.hidden)renderPerson(id);else{draw(world,false);ensureVisible(P(id).x,P(id).y)}
@@ -724,7 +743,7 @@ function selectNote(id,focus){
   var n=N(id);if(!n)return;selN=id;selU=null;selId=null;draw(world,false);renderStrip();
   sheet.innerHTML='';sheet.hidden=false;
   var head=div('head',sheet);var hb=document.createElement('b');hb.textContent='文字方塊';head.appendChild(hb);
-  head.appendChild(btn('完成',closeSheet,'pri'));
+  head.appendChild(btn('✕ 取消選取',deselect,'x'));
   div('small',sheet,'<p>寫特殊狀況或補充說明，可以拖到圖上任何位置。</p>');
   var ta=document.createElement('textarea');ta.value=n.text;ta.placeholder='例：案主與母親關係緊張，目前由外婆照顧';ta.style.minHeight='110px';
   var sn=false;ta.oninput=function(){if(!sn){snapshot();sn=true}n.text=ta.value;save();draw(world,false)};sheet.appendChild(ta);
@@ -767,7 +786,9 @@ function renderStrip(){
     st.appendChild(btn('清除',function(){$('modeclr').onclick()}));
     return;
   }
-  var who=div('who',st);who.innerHTML='對象<b></b>';who.querySelector('b').textContent=t?name(t):'—';
+  var who=div('who',st);
+  if(P(selId)){who.innerHTML='對象<b></b>';who.querySelector('b').textContent=name(P(selId))}
+  else{who.innerHTML='未選人<span style="display:block;font-size:10px">按了加在案主</span>'}
   function sb(label,fn,on){var b=btn(label,function(){var p=target();if(p)fn(p)},on?'on':'');b.disabled=!t;st.appendChild(b);return b}
   if(!t){st.appendChild(btn('＋\n案主',addSelf,'pri'));st.lastChild.style.whiteSpace='pre-line';return}
   sb('＋父母',addParents);
@@ -799,20 +820,21 @@ function renderPerson(id){
   draw(world,false);
   sheet.innerHTML='';sheet.hidden=false;
   var head=div('head',sheet);var hb=document.createElement('b');hb.textContent=name(p);head.appendChild(hb);
-  head.appendChild(btn('完成',closeSheet,'pri'));
+  head.appendChild(btn('✕ 取消選取',deselect,'x'));
   var editSnap=false;
   function touch(){if(!editSnap){snapshot();editSnap=true}}
   div('lab',sheet,'名字或稱謂');
   var nm=document.createElement('input');nm.type='text';nm.value=p.name;nm.placeholder='例：王大明、父、外婆';
   nm.oninput=function(){touch();p.name=nm.value.trim();hb.textContent=name(p);save();renderStrip();draw(world,false)};
   sheet.appendChild(nm);
-  var tabs=div('tabs',sheet),addBox=div('',sheet),info=div('',sheet);addBox.style.paddingTop='8px';
+  var tabs=div('tabs',sheet),addBox=div('pane add',sheet),info=div('pane info',sheet);
   [['add','加家人'],['info','標記與備註']].forEach(function(o){
     var b=btn(o[1],function(){personTab=o[0];show()});b.dataset.t=o[0];tabs.appendChild(b);
   });
   function show(){
     addBox.hidden=personTab!=='add';info.hidden=personTab!=='info';
     [].forEach.call(tabs.children,function(b){b.className=b.dataset.t===personTab?'on':''});
+    tabs.style.marginBottom='-1px';
   }
   div('lab',info,'性別');
   var seg=div('seg',info);
@@ -897,7 +919,7 @@ function selectUnion(id){
   var a=P(u.a),b=P(u.b);
   sheet.innerHTML='';sheet.hidden=false;
   var head=div('head',sheet);var hb=document.createElement('b');hb.textContent=(a?name(a):'?')+' ＆ '+(b?name(b):'?');head.appendChild(hb);
-  head.appendChild(btn('完成',closeSheet,'pri'));
+  head.appendChild(btn('✕ 取消選取',deselect,'x'));
   div('lab',sheet,'關係');
   var seg=div('seg',sheet);
   Object.keys(TYPES).forEach(function(k){seg.appendChild(btn(TYPES[k]+(k==='divorced'?' //':k==='separated'?' /':k==='cohab'?' ┄':''),function(){snapshot();u.type=k;commit();selectUnion(id)},u.type===k?'on':''))});
@@ -1043,6 +1065,7 @@ function printIt(){
 var ht;
 function hint(t){var h=$('hint');h.textContent=t;h.classList.add('show');clearTimeout(ht);ht=setTimeout(function(){h.classList.remove('show')},1800)}
 $('start').onclick=addSelf;
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(!modal.hidden)closeModal();else if(homeMode)endHome();else deselect()}});
 window.addEventListener('resize',function(){applyView()});
 WIDE.addEventListener&&WIDE.addEventListener('change',function(){closeSheet();fit()});
 render();setTimeout(fit,0);
