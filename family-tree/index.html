@@ -451,7 +451,7 @@ function draw(target,forExport){
   var hm=C.people.filter(function(p){return p.home});
   if(hm.length){
     householdLoops(hm).forEach(function(loop){
-      el('path',{d:'M'+loop.map(function(p){return p[0].toFixed(1)+' '+p[1].toFixed(1)}).join('L')+'Z',fill:'none',stroke:'#2f80ed','stroke-width':2,'stroke-dasharray':'7 5','stroke-linejoin':'round'},target);
+      el('path',{d:'M'+loop.map(function(p){return p[0].toFixed(1)+' '+p[1].toFixed(1)}).join('L')+'Z',fill:'none',stroke:'#222','stroke-width':2,'stroke-linejoin':'round'},target);
     });
   }
   var lines=el('g',{fill:'none',stroke:LC,'stroke-width':2,'stroke-linecap':'square'},target);
@@ -642,7 +642,7 @@ function select(id){
   dy.oninput=function(){touch();p.death=dy.value.trim();if(p.death&&!p.dead){p.dead=true;render();}save();draw(world,false)};c2.appendChild(dy);
   div('lab',sheet,'標記');
   var ck=div('chk',sheet);
-  [['self','本人（雙框）'],['dead','已過世 ✕'],['home','同住（虛線圈）'],['ill','疾病／特殊（塗滿）']].forEach(function(o){
+  [['self','本人（雙框）'],['dead','已過世 ✕'],['home','同住（圈起來）'],['ill','疾病／特殊（塗滿）']].forEach(function(o){
     ck.appendChild(btn(o[1],function(){
       snapshot();
       if(o[0]==='self'&&!p.self)C.people.forEach(function(q){q.self=false});
@@ -789,7 +789,7 @@ function legend(){
     '<path d="M20 180V200H90V180"/><path d="M51 209L59 191"/><text x="100" y="198" fill="#222" stroke="none">分居</text>'+
     '<path d="M180 180V200H250V180" stroke-dasharray="6 5"/><text x="260" y="198" fill="#222" stroke="none">同居</text>'+
     '<path d="M55 230V250M20 250H90M20 250V270M90 250V270" /><path d="M55 250V270" stroke-dasharray="5 4"/><text x="100" y="268" fill="#222" stroke="none">子女（虛線＝收養）</text>'+
-    '<rect x="230" y="232" width="96" height="56" rx="24" stroke="#2f80ed" stroke-dasharray="7 5"/><text x="248" y="265" fill="#2f80ed" stroke="none">同住家人</text>'+
+    '<rect x="230" y="232" width="96" height="56" rx="24"/><text x="248" y="265" fill="#222" stroke="none">同住家人</text>'+
     '</svg>';
     div('small',d,'<p>符號裡的數字是年齡（用出生年自動算）。點婚姻線可以改成離婚、分居、同居。</p>');
   });
