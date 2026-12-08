@@ -54,6 +54,23 @@ textarea{min-height:60px;resize:vertical}
 .grid button{padding:12px 6px;font-size:15px}
 .modal{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
 .modal .sheet{position:relative;box-shadow:none;width:100%}
+#strip{position:fixed;left:0;bottom:0;top:calc(53px + env(safe-area-inset-top,0px));width:calc(66px + env(safe-area-inset-left,0px));z-index:6;
+  background:var(--bg);border-right:1px solid var(--line);overflow-y:auto;padding:6px 5px calc(10px + env(safe-area-inset-bottom,0px)) calc(5px + env(safe-area-inset-left,0px));
+  display:flex;flex-direction:column;gap:5px}
+#strip .who{font-size:11px;color:var(--muted);text-align:center;line-height:1.3;padding:2px 0 4px;word-break:break-all}
+#strip .who b{display:block;color:#7fb3ff;font-size:13px}
+#strip button{padding:7px 2px;font-size:13px;line-height:1.25;border-radius:10px}
+#strip button.ic{font-size:12px}
+#strip hr{border:0;border-top:1px solid var(--line);margin:3px 0;width:100%}
+#strip button:disabled{opacity:.35}
+#stage{left:calc(66px + env(safe-area-inset-left,0px))}
+@media (min-width:760px){
+  #strip{display:none}
+  #psheet{display:block!important;left:0;right:auto;top:calc(53px + env(safe-area-inset-top,0px));width:320px;max-height:none;margin:0;
+    border-radius:0;border-top:0;border-right:1px solid var(--line);box-shadow:none;padding-left:max(14px,env(safe-area-inset-left,0px))}
+  #psheet .head .pri{display:none}
+  #stage{left:320px}
+}
 .list .it{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
 .list .it .n{flex:1;min-width:0;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .list .it.cur .n{color:#7fb3ff;font-weight:600}
@@ -76,6 +93,7 @@ textarea{min-height:60px;resize:vertical}
   <div id="zoom"><button id="zin" type="button">＋</button><button id="zout" type="button">－</button><button id="zfit" type="button" title="全部顯示">⤢</button></div>
   <div id="hint"></div>
 </div>
+<div id="strip"></div>
 <div class="sheet" id="psheet" hidden></div>
 <div id="modal" class="modal" hidden><div class="sheet" id="msheet"></div></div>
 
@@ -104,7 +122,7 @@ function commit(){save();render()}
 $('undo').onclick=function(){
   if(!undoStack.length){hint('沒有可以復原的了');return}
   var d=JSON.parse(undoStack.pop());C.people=d.people;C.unions=d.unions;C.title=d.title;
-  closeSheet();commit();
+  deselect();commit();
 };
 
 /* ---------- model helpers ---------- */
@@ -159,7 +177,7 @@ function name(p){return p.name||(p.sex==='m'?'男':p.sex==='f'?'女':'未命名'
 function addSelf(){
   snapshot();
   var p=makePerson({self:true,sex:'m',name:'案主'});
-  commit();fit();select(p.id);
+  commit();fit();select(p.id,true);
 }
 function addParents(p){
   snapshot();
@@ -234,7 +252,7 @@ function delPerson(p){
     if((!u.a||!u.b)&&!has)return false;
     return true;
   });
-  closeSheet();commit();hint('已刪除，可按復原');
+  selId=null;closeSheet();commit();hint('已刪除，可按復原');
 }
 
 /* ---------- auto layout ---------- */
@@ -534,6 +552,8 @@ function render(){
   $('empty').hidden=C.people.length>0;
   draw(world,false);
   applyView();
+  renderStrip();
+  if(WIDE.matches&&!selU){var t=target();if(t&&!sheet.contains(document.activeElement))renderPerson(t.id);else if(!t)panelEmpty()}
 }
 
 /* ---------- view: pan / zoom ---------- */
@@ -548,7 +568,7 @@ function bbox(){
 }
 function fit(){
   var b=bbox(),W=svg.clientWidth,H=svg.clientHeight;if(!b)return;
-  if(!sheet.hidden)H=Math.max(160,sheet.getBoundingClientRect().top-svg.getBoundingClientRect().top);
+  if(!sheet.hidden&&!WIDE.matches)H=Math.max(160,sheet.getBoundingClientRect().top-svg.getBoundingClientRect().top);
   var s=Math.min(W/b.w,H/b.h,1.1);s=Math.max(s,0.15);
   view.s=s;view.x=W/2-(b.x+b.w/2)*s;view.y=H/2-(b.y+b.h/2)*s;applyView();
 }
@@ -609,9 +629,9 @@ function up(e){
   if(pinch){if(Object.keys(ptrs).length<2)pinch=null;drag=null;return}
   if(!drag)return;
   if(drag.moved){if(drag.p)endPersonDrag()}
-  else if(drag.p)select(drag.p.id);
+  else if(drag.p)select(drag.p.id,true);
   else if(drag.u)selectUnion(drag.u);
-  else closeSheet();
+  else deselect();
   drag=null;
 }
 svg.addEventListener('pointerup',up);
@@ -619,11 +639,48 @@ svg.addEventListener('pointercancel',function(e){delete ptrs[e.pointerId];pinch=
 
 /* ---------- person sheet ---------- */
 var sheet=$('psheet');
-function closeSheet(){sheet.hidden=true;selId=null;selU=null;draw(world,false)}
+var WIDE=window.matchMedia('(min-width:760px)');
+function selfP(){for(var i=0;i<C.people.length;i++)if(C.people[i].self)return C.people[i];return C.people[0]||null}
+function target(){return P(selId)||selfP()}
+function closeSheet(){ // phone: hide the sheet but keep the selection for the left toolbar
+  selU=null;if(!P(selId))selId=null;
+  if(WIDE.matches){var t=target();if(t)renderPerson(t.id);else panelEmpty()}else sheet.hidden=true;
+  draw(world,false);renderStrip();
+}
+function deselect(){selId=null;selU=null;closeSheet()}
+function panelEmpty(){sheet.innerHTML='';div('small',sheet,'<p>按畫面中間的「＋ 新增案主」開始。</p>')}
+function select(id,open){
+  selId=id;selU=null;if(!P(id)){deselect();return}
+  if(WIDE.matches||open||!sheet.hidden)renderPerson(id);else{draw(world,false);ensureVisible(P(id).x,P(id).y)}
+  renderStrip();
+}
+function renderStrip(){
+  var st=$('strip');st.innerHTML='';var t=target();
+  var who=div('who',st);who.innerHTML='對象<b></b>';who.querySelector('b').textContent=t?name(t):'—';
+  function sb(label,fn,on){var b=btn(label,function(){var p=target();if(p)fn(p)},on?'on':'');b.disabled=!t;st.appendChild(b);return b}
+  if(!t){st.appendChild(btn('＋\n案主',addSelf,'pri'));st.lastChild.style.whiteSpace='pre-line';return}
+  sb('＋父母',addParents);
+  sb(unionsOf(t.id).some(function(u){return u.a&&u.b})?'＋另一段婚姻':'＋配偶',addSpouse);
+  sb('＋兒子',function(p){childFor(p,'m')});
+  sb('＋女兒',function(p){childFor(p,'f')});
+  sb('＋兄弟',function(p){addSibling(p,'m')});
+  sb('＋姊妹',function(p){addSibling(p,'f')});
+  st.appendChild(document.createElement('hr'));
+  [['dead','過世'],['home','同住'],['ill','疾病']].forEach(function(o){
+    sb(o[1],function(p){snapshot();p[o[0]]=!p[o[0]];commit();select(p.id)},t[o[0]]);
+  });
+  st.appendChild(document.createElement('hr'));
+  sb('✎ 資料',function(p){select(p.id,true)});
+}
+function childFor(p,sex){
+  var us=unionsOf(p.id);
+  if(us.length<=1)addChild(p,us[0]&&us[0].id,sex);
+  else pickUnion(p,us,function(uid){addChild(p,uid,sex)});
+}
 function btn(label,fn,cls){var b=document.createElement('button');b.type='button';b.textContent=label;if(cls)b.className=cls;b.onclick=fn;return b}
 function div(cls,parent,html){var d=document.createElement('div');if(cls)d.className=cls;if(html)d.innerHTML=html;if(parent)parent.appendChild(d);return d}
-function select(id){
-  selId=id;selU=null;var p=P(id);if(!p){closeSheet();return}
+function renderPerson(id){
+  var p=P(id);
   draw(world,false);
   sheet.innerHTML='';sheet.hidden=false;
   var head=div('head',sheet);var hb=document.createElement('b');hb.textContent=name(p);head.appendChild(hb);
@@ -632,7 +689,7 @@ function select(id){
   function touch(){if(!editSnap){snapshot();editSnap=true}}
   div('lab',sheet,'名字或稱謂');
   var nm=document.createElement('input');nm.type='text';nm.value=p.name;nm.placeholder='例：王大明、父、外婆';
-  nm.oninput=function(){touch();p.name=nm.value.trim();hb.textContent=name(p);save();draw(world,false)};
+  nm.oninput=function(){touch();p.name=nm.value.trim();hb.textContent=name(p);save();renderStrip();draw(world,false)};
   sheet.appendChild(nm);
   var addBox=div('',sheet);
   div('lab',sheet,'性別');
@@ -673,12 +730,7 @@ function select(id){
   gr.appendChild(btn('＋ 父母',function(){addParents(p)}));
   gr.appendChild(btn(unionsOf(p.id).some(function(u){return u.a&&u.b})?'＋ 另一段婚姻':'＋ 配偶',function(){addSpouse(p)}));
   var us=unionsOf(p.id);
-  function childBtn(label,sex){
-    return btn(label,function(){
-      if(us.length<=1)addChild(p,us[0]&&us[0].id,sex);
-      else pickUnion(p,us,function(uid){addChild(p,uid,sex)});
-    });
-  }
+  function childBtn(label,sex){return btn(label,function(){childFor(p,sex)})}
   gr.appendChild(childBtn('＋ 兒子','m'));
   gr.appendChild(childBtn('＋ 女兒','f'));
   gr.appendChild(btn('＋ 兄弟',function(){addSibling(p,'m')}));
@@ -693,8 +745,8 @@ function select(id){
   sheet.scrollTop=0;ensureVisible(p.x,p.y);
 }
 function ensureVisible(x,y){
-  var top=svg.getBoundingClientRect().top, sh=sheet.hidden?0:sheet.getBoundingClientRect().top-top;
-  var H=sheet.hidden?svg.clientHeight:sh, W=svg.clientWidth;
+  var top=svg.getBoundingClientRect().top, side=sheet.hidden||WIDE.matches, sh=side?0:sheet.getBoundingClientRect().top-top;
+  var H=side?svg.clientHeight:sh, W=svg.clientWidth;
   var sx=x*view.s+view.x, sy=y*view.s+view.y, m=70*view.s+20;
   var dx=0,dy=0;
   if(sy>H-m)dy=H-m-sy; if(sy<m)dy=m-sy;
@@ -866,6 +918,7 @@ var ht;
 function hint(t){var h=$('hint');h.textContent=t;h.classList.add('show');clearTimeout(ht);ht=setTimeout(function(){h.classList.remove('show')},1800)}
 $('start').onclick=addSelf;
 window.addEventListener('resize',function(){applyView()});
+WIDE.addEventListener&&WIDE.addEventListener('change',function(){closeSheet();fit()});
 render();setTimeout(fit,0);
 // expose for testing
 window.__add=function(uId,sex){var u=U(uId);addChild(P(u.a)||P(u.b),uId,sex)};
