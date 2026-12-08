@@ -32,6 +32,10 @@ button.danger{color:#ff8a80}
 #empty p{margin:0;font-size:14px;color:#888;text-align:center;line-height:1.6}
 #zoom{position:absolute;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px}
 #zoom button{width:44px;height:44px;padding:0;font-size:20px;background:#fff;color:#333;border-color:#ccc;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+#mode{position:absolute;left:8px;right:8px;top:8px;z-index:3;background:#1d3350;color:#fff;border:1px solid var(--accent);border-radius:14px;
+  padding:8px 10px;display:flex;align-items:center;gap:8px;font-size:14px;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+#mode span{flex:1;min-width:0;line-height:1.4}
+#mode button{padding:7px 12px;font-size:14px;white-space:nowrap}
 #hint{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:rgba(0,0,0,.75);color:#fff;
   font-size:14px;padding:8px 14px;border-radius:20px;pointer-events:none;opacity:0;transition:opacity .3s;white-space:nowrap}
 #hint.show{opacity:1}
@@ -92,6 +96,7 @@ textarea{min-height:60px;resize:vertical}
   <div id="empty"><button class="pri" id="start" type="button">＋ 新增案主</button><p>從案主開始，點人物就能加父母、配偶、子女、兄弟姊妹<br>拖動人物可移動，雙指縮放、拖空白處移動畫面</p></div>
   <div id="zoom"><button id="zin" type="button">＋</button><button id="zout" type="button">－</button><button id="zfit" type="button" title="全部顯示">⤢</button></div>
   <div id="hint"></div>
+  <div id="mode" hidden><span id="modetxt"></span><button id="modeclr" type="button">清除</button><button id="modeok" class="pri" type="button">完成</button></div>
 </div>
 <div id="strip"></div>
 <div class="sheet" id="psheet" hidden></div>
@@ -196,7 +201,7 @@ function addParents(p){
   var fx=freePair(p.x,y,spouseSide(p)>0?-1:1), f=makePerson({sex:'m',name:'',x:fx,y:y});
   var m=makePerson({sex:'f',name:'',x:fx+SLOT,y:y});
   var nu={id:uid(),a:f.id,b:m.id,type:'married'};C.unions.push(nu);p.pu=nu.id;
-  commit();select(p.id);hint('已加父母');
+  commit();select(p.id);ensureVisible(f.x+SLOT/2,f.y);hint('已加父母');
 }
 function addSpouse(p){
   snapshot();
@@ -221,7 +226,10 @@ function addChild(p,uId,sex){
   var c=makePerson({sex:sex||'u',x:x,y:y,pu:u.id});
   commit();select(c.id);hint('已加子女');
 }
-function addSibling(p,sex){
+function addTwin(p){
+  addSibling(p,p.sex,true);
+}
+function addSibling(p,sex,twin){
   if(!p.pu){
     snapshot();
     var y=p.y-ROW, fx=freePair(p.x,y,spouseSide(p)>0?-1:1), f=makePerson({sex:'m',x:fx,y:y});
@@ -230,8 +238,15 @@ function addSibling(p,sex){
     undoStack.pop(); // merge into the next snapshot below
     undoStack.push(JSON.stringify(stripLast(nu,f,m,p)));
   }else snapshot();
-  var u=U(p.pu), ks=kids(u.id), left=spouseSide(p)>0;
-  var s=makePerson({sex:sex||'u',y:p.y,x:left?freeX(ks[0].x-SLOT,p.y,-1):freeX(ks[ks.length-1].x+SLOT,p.y,1),pu:u.id});
+  var u=U(p.pu), ks=kids(u.id), left=spouseSide(p)>0, s;
+  if(twin){
+    if(!p.twin)p.twin=uid();
+    var grp=ks.filter(function(k){return k.twin===p.twin}), edge=grp.reduce(function(m,k){return Math.max(m,k.x)},p.x);
+    C.people.forEach(function(q){if(Math.abs(q.y-p.y)<ROW/2&&q.x>edge)q.x+=SLOT}); // make room right beside the twins
+    s=makePerson({sex:sex||'u',y:p.y,x:edge+SLOT,pu:u.id,twin:p.twin,ident:!!p.ident});
+    commit();select(s.id);hint(grp.length>=2?'已加多胞胎':'已加雙胞胎');return;
+  }
+  s=makePerson({sex:sex||'u',y:p.y,x:left?freeX(ks[0].x-SLOT,p.y,-1):freeX(ks[ks.length-1].x+SLOT,p.y,1),pu:u.id});
   commit();select(s.id);hint('已加兄弟姊妹');
 }
 function stripLast(nu,f,m,p){ // state before auto-parents were made
@@ -414,13 +429,13 @@ function householdLoops(hm){
   var CY=16, bridges=[];
   for(var i=0;i<hm.length;i++)for(var j=i+1;j<hm.length;j++){
     var a=hm[i],b=hm[j],same=Math.abs(a.y-b.y)<ROW/2;
-    if(same?Math.abs(a.x-b.x)>2.2*SLOT:(Math.abs(a.y-b.y)>ROW*1.5||Math.abs(a.x-b.x)>SLOT*0.6))continue;
-    if(others.some(function(o){return segD(o.x,o.y+CY,a.x,a.y+CY,b.x,b.y+CY)<42}))continue;
+    if(same?Math.abs(a.x-b.x)>2.2*SLOT:(Math.abs(a.y-b.y)>ROW*1.5||Math.abs(a.x-b.x)>SLOT*2.2))continue;
+    if(others.some(function(o){return segD(o.x,o.y+CY,a.x,a.y+CY,b.x,b.y+CY)<56}))continue;
     bridges.push([a.x,a.y+CY,b.x,b.y+CY]);
   }
   function inside(x,y){
     for(var i=0;i<hm.length;i++){var p=hm[i],dx=(x-p.x)/44,dy=(y-p.y-CY)/(R+44);if(dx*dx*dx*dx+dy*dy*dy*dy<1)return 1}
-    for(i=0;i<bridges.length;i++){var b=bridges[i];if(segD(x,y,b[0],b[1],b[2],b[3])<34)return 1}
+    for(i=0;i<bridges.length;i++){var b=bridges[i];if(segD(x,y,b[0],b[1],b[2],b[3])<(b[1]===b[3]?52:44))return 1}
     return 0;
   }
   var G=8,x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
@@ -506,17 +521,33 @@ function draw(target,forExport){
       }
     }else{var s=a||b;mx=s.x;uy=s.y+R}
     if(ks.length){
-      var cy=Math.min.apply(null,ks.map(function(k){return k.y}))-R-18-(lv.k[u.id]||0)*12;
+      var cy=Math.min.apply(null,ks.map(function(k){return k.y}))-R-18-(lv.k[u.id]||0)*12-(ks.some(function(k){return k.twin&&ks.filter(function(q){return q.twin===k.twin}).length>1})?26:0);
       var xs=ks.map(function(k){return k.x}).concat([mx]);
       el('path',{d:'M'+mx+' '+uy+'V'+cy},lines);
       el('path',{d:'M'+Math.min.apply(null,xs)+' '+cy+'H'+Math.max.apply(null,xs)},lines);
-      ks.forEach(function(k){var pe=el('path',{d:'M'+k.x+' '+cy+'V'+(k.y-R-(k.self&&C.selfStyle!=='fill'?5:0))},lines);if(k.adopted)pe.setAttribute('stroke-dasharray','5 4')});
+      var groups={};ks.forEach(function(k){if(k.twin)(groups[k.twin]=groups[k.twin]||[]).push(k)});
+      function topY(k){return k.y-R-(k.self&&C.selfStyle!=='fill'?5:0)}
+      ks.forEach(function(k){
+        var gp=k.twin&&groups[k.twin], pe;
+        if(gp&&gp.length>1){
+          var ax=gp.reduce(function(sm,q){return sm+q.x},0)/gp.length;
+          pe=el('path',{d:'M'+ax+' '+cy+'L'+k.x+' '+topY(k)},lines);
+        }else pe=el('path',{d:'M'+k.x+' '+cy+'V'+topY(k)},lines);
+        if(k.adopted)pe.setAttribute('stroke-dasharray','5 4');
+      });
+      Object.keys(groups).forEach(function(gk){ // identical twins: bar across the two branches
+        var gp=groups[gk];if(gp.length<2||!gp.some(function(q){return q.ident}))return;
+        var ax=gp.reduce(function(sm,q){return sm+q.x},0)/gp.length,xsg=gp.map(function(q){return q.x});
+        var t=0.5,l=Math.min.apply(null,xsg),r=Math.max.apply(null,xsg),yy=cy+(topY(gp[0])-cy)*t;
+        el('path',{d:'M'+(ax+(l-ax)*t)+' '+yy+'H'+(ax+(r-ax)*t)},lines);
+      });
     }
   });
   C.people.forEach(function(p){
     var g=el('g',{transform:'translate('+p.x+' '+p.y+')'},target);
     if(!forExport)g.dataset.p=p.id;
-    if(selId===p.id&&!forExport)el('circle',{r:R+12,fill:'#2f80ed',opacity:.18},g);
+    if(selId===p.id&&!forExport&&!homeMode)el('circle',{r:R+12,fill:'#2f80ed',opacity:.18},g);
+    if(homeMode&&p.home&&!forExport)el('circle',{r:R+12,fill:'#27ae60',opacity:.25},g);
     var selfFill=p.self&&C.selfStyle==='fill', halfIll=p.ill&&C.selfStyle==='fill'&&!p.self;
     var dark=selfFill||(p.ill&&!halfIll);
     var fill=selfFill?'#222':(p.ill&&!halfIll)?'#555':'#fff', col=dark?'#fff':'#222';
@@ -533,6 +564,7 @@ function draw(target,forExport){
     }
     if(p.dead){var d=R*0.95;el('path',{d:'M'+(-d)+' '+(-d)+'L'+d+' '+d+'M'+d+' '+(-d)+'L'+(-d)+' '+d,stroke:dark?'#fff':'#222','stroke-width':2},g)}
     var a=age(p);
+    if(p.unk){var tq=el('text',{y:8,'text-anchor':'middle','font-size':24,fill:col,'font-weight':700},g);tq.textContent='?';a=''}
     if(a&&!p.dead){var t=el('text',{y:6,'text-anchor':'middle','font-size':17,fill:col,'font-weight':600},g);t.textContent=a}
     var ny=R+(p.self&&!selfFill?5:0)+30;
     var tn=el('text',{y:ny,'text-anchor':'middle','font-size':15,fill:'#111','font-weight':600,stroke:'#fff','stroke-width':5,'paint-order':'stroke','stroke-linejoin':'round'},g);
@@ -553,7 +585,8 @@ function render(){
   draw(world,false);
   applyView();
   renderStrip();
-  if(WIDE.matches&&!selU){var t=target();if(t&&!sheet.contains(document.activeElement))renderPerson(t.id);else if(!t)panelEmpty()}
+  if(homeMode){if(WIDE.matches)homePanel()}
+  else if(WIDE.matches&&!selU){var t=target();if(t&&!sheet.contains(document.activeElement))renderPerson(t.id);else if(!t)panelEmpty()}
 }
 
 /* ---------- view: pan / zoom ---------- */
@@ -628,6 +661,7 @@ function up(e){
   delete ptrs[e.pointerId];
   if(pinch){if(Object.keys(ptrs).length<2)pinch=null;drag=null;return}
   if(!drag)return;
+  if(homeMode&&!drag.moved){if(drag.p){snapshot();drag.p.home=!drag.p.home;commit();modeText()}drag=null;return}
   if(drag.moved){if(drag.p)endPersonDrag()}
   else if(drag.p)select(drag.p.id,true);
   else if(drag.u)selectUnion(drag.u);
@@ -654,8 +688,40 @@ function select(id,open){
   if(WIDE.matches||open||!sheet.hidden)renderPerson(id);else{draw(world,false);ensureVisible(P(id).x,P(id).y)}
   renderStrip();
 }
+var homeMode=false;
+function startHome(){
+  if(!C.people.length)return;
+  homeMode=true;selU=null;if(!WIDE.matches)sheet.hidden=true;
+  $('mode').hidden=false;modeText();render();
+}
+function endHome(){homeMode=false;$('mode').hidden=true;closeSheet();render()}
+function modeText(){
+  var n=C.people.filter(function(p){return p.home}).length;
+  $('modetxt').textContent='同住圈：點家人圈進來，再點一次拿掉（已圈 '+n+' 人）';
+  if(WIDE.matches&&homeMode)homePanel();
+}
+$('modeok').onclick=endHome;
+$('modeclr').onclick=function(){if(!C.people.some(function(p){return p.home}))return;snapshot();C.people.forEach(function(p){p.home=false});commit();modeText()};
+function homePanel(){
+  sheet.innerHTML='';
+  var head=div('head',sheet);var hb=document.createElement('b');hb.textContent='同住圈';head.appendChild(hb);
+  div('small',sheet,'<p>在右邊的圖上點家人，就會被圈進同住圈；再點一次拿掉。也可以直接在下面勾選。</p>');
+  var list=div('list',sheet);
+  C.people.slice().sort(function(a,b){return a.y-b.y||a.x-b.x}).forEach(function(p){
+    var it=div('it',list);div('n',it).textContent=name(p)+(p.self&&p.name!=='案主'?'（案主）':'');
+    it.appendChild(btn(p.home?'✓ 同住':'同住',function(){snapshot();p.home=!p.home;commit();modeText()},p.home?'on':''));
+  });
+  var g=div('grid',sheet);g.style.marginTop='12px';
+  g.appendChild(btn('完成',endHome,'pri'));
+}
 function renderStrip(){
   var st=$('strip');st.innerHTML='';var t=target();
+  if(homeMode){
+    var w=div('who',st);w.innerHTML='同住圈<b>點家人</b>';
+    var ok=btn('完成',endHome,'pri');st.appendChild(ok);
+    st.appendChild(btn('清除',function(){$('modeclr').onclick()}));
+    return;
+  }
   var who=div('who',st);who.innerHTML='對象<b></b>';who.querySelector('b').textContent=t?name(t):'—';
   function sb(label,fn,on){var b=btn(label,function(){var p=target();if(p)fn(p)},on?'on':'');b.disabled=!t;st.appendChild(b);return b}
   if(!t){st.appendChild(btn('＋\n案主',addSelf,'pri'));st.lastChild.style.whiteSpace='pre-line';return}
@@ -665,11 +731,13 @@ function renderStrip(){
   sb('＋女兒',function(p){childFor(p,'f')});
   sb('＋兄弟',function(p){addSibling(p,'m')});
   sb('＋姊妹',function(p){addSibling(p,'f')});
+  sb('＋雙胞胎',addTwin);
   st.appendChild(document.createElement('hr'));
-  [['dead','過世'],['home','同住'],['ill','疾病']].forEach(function(o){
+  [['unk','不詳'],['dead','過世'],['home','同住'],['ill','疾病']].forEach(function(o){
     sb(o[1],function(p){snapshot();p[o[0]]=!p[o[0]];commit();select(p.id)},t[o[0]]);
   });
   st.appendChild(document.createElement('hr'));
+  sb('◯ 同住圈',startHome);
   sb('✎ 資料',function(p){select(p.id,true)});
 }
 function childFor(p,sex){
@@ -706,7 +774,7 @@ function renderPerson(id){
   dy.oninput=function(){touch();p.death=dy.value.trim();if(p.death&&!p.dead){p.dead=true;render();}save();draw(world,false)};c2.appendChild(dy);
   div('lab',sheet,'標記');
   var ck=div('chk',sheet);
-  [['self','案主'],['dead','已過世 ✕'],['home','同住（圈起來）'],['ill','疾病／特殊（塗滿）']].forEach(function(o){
+  [['self','案主'],['unk','不詳 ?'],['dead','已過世 ✕'],['home','同住（圈起來）'],['ill','疾病／特殊（塗滿）']].forEach(function(o){
     ck.appendChild(btn(o[1],function(){
       snapshot();
       if(o[0]==='self'&&!p.self)C.people.forEach(function(q){q.self=false});
@@ -721,6 +789,7 @@ function renderPerson(id){
     });
     if(C.selfStyle==='fill')div('small',sheet,'案主塗黑時，其他人的「疾病／特殊」改成塗一半，才分得出來。');
   }
+  ck.appendChild(btn('同住圈：用點的 ›',startHome));
   if(p.pu)ck.appendChild(btn('收養（虛線）',function(){snapshot();p.adopted=!p.adopted;commit();select(id)},p.adopted?'on':''));
   div('lab',sheet,'備註（會顯示在名字下面，例如：職業、疾病、同住）');
   var nt=document.createElement('textarea');nt.value=p.note;nt.placeholder='一行一項';
@@ -735,6 +804,9 @@ function renderPerson(id){
   gr.appendChild(childBtn('＋ 女兒','f'));
   gr.appendChild(btn('＋ 兄弟',function(){addSibling(p,'m')}));
   gr.appendChild(btn('＋ 姊妹',function(){addSibling(p,'f')}));
+  gr.appendChild(btn(p.twin?'＋ 再一個（多胞胎）':'＋ 雙胞胎',function(){addTwin(p)}));
+  if(p.twin)gr.appendChild(btn(p.ident?'✓ 同卵':'同卵？',function(){snapshot();C.people.forEach(function(q){if(q.twin===p.twin)q.ident=!p.ident});commit();select(p.id)},p.ident?'on':''));
+  if(p.twin)gr.appendChild(btn('不是雙胞胎',function(){snapshot();var g=p.twin;p.twin=null;p.ident=false;var rest=C.people.filter(function(q){return q.twin===g});if(rest.length<2)rest.forEach(function(q){q.twin=null;q.ident=false});commit();select(p.id)}));
   if(us.length){
     div('lab',sheet,'婚姻關係');
     var ul=div('chk',sheet);
@@ -858,7 +930,7 @@ function legend(){
     '<path d="M55 230V250M20 250H90M20 250V270M90 250V270" /><path d="M55 250V270" stroke-dasharray="5 4"/><text x="100" y="268" fill="#222" stroke="none">子女（虛線＝收養）</text>'+
     '<rect x="230" y="232" width="96" height="56" rx="24"/><text x="248" y="265" fill="#222" stroke="none">同住家人</text>'+
     '</g></svg>';
-    div('small',d,'<p>符號裡的數字是年齡（用出生年自動算）。點婚姻線可以改成離婚、分居、同居。</p>');
+    div('small',d,'<p>雙胞胎：子女線從同一點斜著分岔；同卵雙胞胎再加一條橫線。符號裡的「?」表示這個人不詳（例如父不詳）。符號裡的數字是年齡（用出生年自動算）。點婚姻線可以改成離婚、分居、同居。</p>');
   });
 }
 
