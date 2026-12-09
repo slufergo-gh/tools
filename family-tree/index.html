@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="家系圖">
 <title>家系圖</title>
 <style>
-:root{--bg:#f4efe7;--panel:#fffaf3;--line:#e3d9cb;--fg:#4a443c;--muted:#958b7e;--accent:#8aa58c;--blue:#e9f0e4;--blueB:#a9c2a6;--peach:#fbeee1;--peachB:#e3b98c;color-scheme:light}
+:root{--bg:#f4efe7;--panel:#fffaf3;--line:#e3d9cb;--fg:#4a443c;--muted:#958b7e;--accent:#a68d6c;--blue:#f1e8d8;--blueB:#cbb48e;--peach:#f7e7e4;--peachB:#d8aaa4;color-scheme:light}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);
@@ -17,7 +17,7 @@ button,input,textarea,select{font:inherit;color:var(--fg)}
 button{background:var(--panel);border:1px solid var(--line);border-radius:12px;cursor:pointer;padding:8px 12px}
 button:active{border-color:var(--accent)}
 button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
-button.on{border-color:var(--accent);background:#dfe9da;color:#4c6a4f}
+button.on{border-color:var(--accent);background:#eadfcb;color:#6b5434}
 button.danger{color:#c0605a}
 #top{position:fixed;left:0;right:0;top:0;z-index:5;display:flex;gap:6px;align-items:center;
   padding:calc(8px + env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) 8px max(10px,env(safe-area-inset-left,0px));
@@ -33,7 +33,7 @@ button.danger{color:#c0605a}
 #addtxt{position:absolute;left:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));padding:10px 14px;font-size:15px;background:#fffaf3;color:#5a5248;border-color:#e3d9cb;box-shadow:0 1px 4px rgba(90,70,40,.12)}
 #zoom{position:absolute;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px}
 #zoom button{width:44px;height:44px;padding:0;font-size:20px;background:#fffaf3;color:#5a5248;border-color:#e3d9cb;box-shadow:0 1px 4px rgba(90,70,40,.12)}
-#mode{position:absolute;left:8px;right:8px;top:8px;z-index:3;background:#e9f0e4;color:#4c6a4f;border:1px solid var(--blueB);border-radius:14px;
+#mode{position:absolute;left:8px;right:8px;top:8px;z-index:3;background:#f1e8d8;color:#6b5434;border:1px solid var(--blueB);border-radius:14px;
   padding:8px 10px;display:flex;align-items:center;gap:8px;font-size:14px;box-shadow:0 2px 10px rgba(90,70,40,.12)}
 #mode span{flex:1;min-width:0;line-height:1.4}
 #mode button{padding:7px 12px;font-size:14px;white-space:nowrap}
@@ -63,7 +63,7 @@ textarea{min-height:60px;resize:vertical}
   background:var(--bg);border-right:1px solid var(--line);overflow-y:auto;padding:6px 5px calc(10px + env(safe-area-inset-bottom,0px)) calc(5px + env(safe-area-inset-left,0px));
   display:flex;flex-direction:column;gap:5px}
 #strip .who{font-size:11px;color:var(--muted);text-align:center;line-height:1.3;padding:2px 0 4px;word-break:break-all}
-#strip .who b{display:block;color:#6a8a6d;font-size:13px}
+#strip .who b{display:block;color:#8a6e48;font-size:13px}
 #strip button{padding:7px 2px;font-size:13px;line-height:1.25;border-radius:10px}
 #strip button.ic{font-size:12px}
 #strip hr{border:0;border-top:1px solid var(--line);margin:3px 0;width:100%}
@@ -80,19 +80,19 @@ textarea{min-height:60px;resize:vertical}
 }
 .list .it{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
 .list .it .n{flex:1;min-width:0;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.list .it.cur .n{color:#6a8a6d;font-weight:600}
+.list .it.cur .n{color:#8a6e48;font-weight:600}
 .legend svg{background:#fff;border-radius:10px;width:100%;height:auto}
 .tabs{display:flex;gap:6px;margin:14px 0 0;padding:0 2px}
 .tabs button{flex:1;border:1px solid var(--line);border-bottom:0;border-radius:12px 12px 0 0;padding:10px 4px;font-size:15px;background:#ece5da;color:var(--muted)}
-.tabs button[data-t=add].on{background:var(--blue);border-color:var(--blueB);color:#4c6a4f;font-weight:600}
-.tabs button[data-t=info].on{background:var(--peach);border-color:var(--peachB);color:#8a5a2b;font-weight:600}
+.tabs button[data-t=add].on{background:var(--blue);border-color:var(--blueB);color:#6b5434;font-weight:600}
+.tabs button[data-t=info].on{background:var(--peach);border-color:var(--peachB);color:#8a4f4a;font-weight:600}
 .pane{border:1px solid;border-radius:0 0 14px 14px;padding:12px 10px 14px;margin-bottom:6px}
 .pane.add{background:var(--blue);border-color:var(--blueB)}
 .pane.info{background:var(--peach);border-color:var(--peachB)}
 .pane .lab:first-child{margin-top:0}
 .pane button{background:rgba(255,255,255,.75);border-color:rgba(120,100,70,.18)}
-.pane.add button.on{background:#cfdec9;border-color:#8aa58c;color:#3e5a41}
-.pane.info button.on{background:#f3d3ad;border-color:#cf9a5e;color:#6e4519}
+.pane.add button.on{background:#e3d2b3;border-color:#a68d6c;color:#5c4526}
+.pane.info button.on{background:#efcdc8;border-color:#c48880;color:#7a3f3a}
 .pane input,.pane textarea{background:#fff;border-color:rgba(120,100,70,.2)}
 .head .x{padding:8px 12px;font-size:14px;color:var(--fg)}
 .small{font-size:13px;color:var(--muted);line-height:1.6}
@@ -526,7 +526,7 @@ function draw(target,forExport){
       var dash=u.type==='cohab'?'6 5':null;
       var path='M'+l.x+' '+(l.y+R)+'V'+uy+'H'+r.x+'V'+(r.y+R);
       var pe=el('path',{d:path},lines);if(dash)pe.setAttribute('stroke-dasharray',dash);
-      if(selU===u.id&&!forExport)el('path',{d:path,stroke:'#8aa58c','stroke-width':6,opacity:.45},lines);
+      if(selU===u.id&&!forExport)el('path',{d:path,stroke:'#a68d6c','stroke-width':6,opacity:.45},lines);
       mx=dropX(u);
       var an=anchorOf(u),sx;
       if(an)sx=an.p.x+an.dir*Math.min(SLOT*0.22,Math.abs(an.nb.x-an.p.x)*0.22)-4; // between that partner and the child drop line
@@ -576,15 +576,15 @@ function draw(target,forExport){
     var ls=(n.text||'（空白文字方塊）').split('\n'),fs=13,lh=18;
     var w=Math.max.apply(null,ls.map(function(l){var c=0;for(var i=0;i<l.length;i++)c+=l.charCodeAt(i)>255?1:0.55;return c}))*fs+20,h=ls.length*lh+12;
     n._w=w;n._h=h;
-    if(selN===n.id&&!forExport)el('rect',{x:-w/2-5,y:-h/2-5,width:w+10,height:h+10,rx:8,fill:'#8aa58c',opacity:.25},g);
+    if(selN===n.id&&!forExport)el('rect',{x:-w/2-5,y:-h/2-5,width:w+10,height:h+10,rx:8,fill:'#a68d6c',opacity:.25},g);
     el('rect',{x:-w/2,y:-h/2,width:w,height:h,rx:4,fill:'#fff',stroke:'#222','stroke-width':1.5},g);
     ls.forEach(function(l,i){var t=el('text',{x:-w/2+10,y:-h/2+6+lh*(i+1)-4,'font-size':fs,fill:n.text?'#111':'#999'},g);t.textContent=l});
   });
   C.people.forEach(function(p){
     var g=el('g',{transform:'translate('+p.x+' '+p.y+')'},target);
     if(!forExport)g.dataset.p=p.id;
-    if(selId===p.id&&!forExport&&!homeMode)el('circle',{r:R+12,fill:'#8aa58c',opacity:.25},g);
-    if(homeMode&&p.home&&!forExport)el('circle',{r:R+12,fill:'#8fbf9a',opacity:.35},g);
+    if(selId===p.id&&!forExport&&!homeMode)el('circle',{r:R+12,fill:'#a68d6c',opacity:.25},g);
+    if(homeMode&&p.home&&!forExport)el('circle',{r:R+12,fill:'#d8aaa4',opacity:.4},g);
     var selfFill=p.self&&C.selfStyle==='fill', halfIll=p.ill&&C.selfStyle==='fill'&&!p.self;
     var dark=selfFill||(p.ill&&!halfIll);
     var fill=selfFill?'#222':(p.ill&&!halfIll)?'#555':'#fff', col=dark?'#fff':'#222';
@@ -727,7 +727,7 @@ function closeSheet(){ // phone: hide the sheet but keep the selection for the l
 }
 function deselect(){selId=null;selU=null;closeSheet()}
 function panelEmpty(){
-  sheet.innerHTML='';
+  lastPanel=null;sheet.innerHTML='';
   if(!C.people.length){div('small',sheet,'<p>按畫面中間的「＋ 新增案主」開始。</p>');return}
   var head=div('head',sheet);var hb=document.createElement('b');hb.textContent='沒有選取';head.appendChild(hb);
   div('small',sheet,'<p>點圖上的人來編輯或加家人；點空白處或按「取消選取」回到這裡。</p>');
@@ -750,7 +750,7 @@ function addNote(){
   commit();selectNote(n.id,true);
 }
 function selectNote(id,focus){
-  var n=N(id);if(!n)return;selN=id;selU=null;selId=null;draw(world,false);renderStrip();
+  lastPanel=null;var n=N(id);if(!n)return;selN=id;selU=null;selId=null;draw(world,false);renderStrip();
   sheet.innerHTML='';sheet.hidden=false;
   var head=div('head',sheet);var hb=document.createElement('b');hb.textContent='文字方塊';head.appendChild(hb);
   head.appendChild(btn('✕ 取消選取',deselect,'x'));
@@ -777,7 +777,7 @@ function modeText(){
 $('modeok').onclick=endHome;
 $('modeclr').onclick=function(){if(!C.people.some(function(p){return p.home}))return;snapshot();C.people.forEach(function(p){p.home=false});commit();modeText()};
 function homePanel(){
-  sheet.innerHTML='';
+  lastPanel=null;sheet.innerHTML='';
   var head=div('head',sheet);var hb=document.createElement('b');hb.textContent='同住圈';head.appendChild(hb);
   div('small',sheet,'<p>在右邊的圖上點家人，就會被圈進同住圈；再點一次拿掉。也可以直接在下面勾選。</p>');
   var list=div('list',sheet);
@@ -810,6 +810,7 @@ function renderStrip(){
   sb('＋雙胞胎',addTwin);
   st.appendChild(document.createElement('hr'));
   [['unk','不詳'],['dead','過世'],['home','同住'],['ill','疾病']].forEach(function(o){
+    if(t.self&&(o[0]==='unk'||o[0]==='dead'))return;
     sb(o[1],function(p){snapshot();p[o[0]]=!p[o[0]];commit();select(p.id)},t[o[0]]);
   });
   st.appendChild(document.createElement('hr'));
@@ -825,8 +826,9 @@ function childFor(p,sex){
 function btn(label,fn,cls){var b=document.createElement('button');b.type='button';b.textContent=label;if(cls)b.className=cls;b.onclick=fn;return b}
 function div(cls,parent,html){var d=document.createElement('div');if(cls)d.className=cls;if(html)d.innerHTML=html;if(parent)parent.appendChild(d);return d}
 var personTab='add';
+var lastPanel=null;
 function renderPerson(id){
-  var p=P(id);
+  var p=P(id), same=lastPanel===id&&!sheet.hidden, keep=sheet.scrollTop;lastPanel=id;
   draw(world,false);
   sheet.innerHTML='';sheet.hidden=false;
   var head=div('head',sheet);var hb=document.createElement('b');hb.textContent=name(p);head.appendChild(hb);
@@ -853,13 +855,15 @@ function renderPerson(id){
   });
   div('lab',info,'標記');
   var ck=div('chk',info);
-  [['self','案主'],['unk','不詳 ?'],['dead','已過世 ✕'],['home','同住（圈起來）'],['ill','疾病／特殊（塗滿）']].forEach(function(o){
+  [['self','案主'],['unk','不詳 ?'],['dead','已過世 ✕'],['ill','疾病／特殊（塗滿）']].forEach(function(o){
+    if(p.self&&(o[0]==='unk'||o[0]==='dead'))return; // not for the client
     ck.appendChild(btn(o[1],function(){
       snapshot();
-      if(o[0]==='self'&&!p.self)C.people.forEach(function(q){q.self=false});
+      if(o[0]==='self'&&!p.self){C.people.forEach(function(q){q.self=false});p.unk=false;p.dead=false;p.death=''}
       p[o[0]]=!p[o[0]];commit();select(id);
     },p[o[0]]?'on':''));
   });
+  if(p.pu)ck.appendChild(btn('收養（虛線）',function(){snapshot();p.adopted=!p.adopted;commit();select(id)},p.adopted?'on':''));
   if(p.self){
     div('lab',info,'案主畫法（整張圖）');
     var ss=div('seg',info);
@@ -868,10 +872,12 @@ function renderPerson(id){
     });
     if(C.selfStyle==='fill')div('small',info,'案主塗黑時，其他人的「疾病／特殊」改成塗一半，才分得出來。');
   }
-  ck.appendChild(btn('同住圈：用點的 ›',startHome));
-  if(p.pu)ck.appendChild(btn('收養（虛線）',function(){snapshot();p.adopted=!p.adopted;commit();select(id)},p.adopted?'on':''));
+  div('lab',info,'同住');
+  var hs=div('chk',info);
+  hs.appendChild(btn(p.home?'✓ 同住（已圈進）':'同住（圈進來）',function(){snapshot();p.home=!p.home;commit();select(id)},p.home?'on':''));
+  hs.appendChild(btn('到圈選模式，一次點多人 ›',startHome));
   var two=div('two',info);
-  var c1=div('',two),c2=div('',two);
+  var c1=div('',two),c2=div('',two);if(p.self)c2.hidden=true;
   div('lab',c1,'出生年（西元）');div('lab',c2,'過世年');
   var by=document.createElement('input');by.type='number';by.inputMode='numeric';by.placeholder='例：1960';by.value=p.birth;
   by.oninput=function(){touch();p.birth=by.value.trim();save();draw(world,false)};c1.appendChild(by);
@@ -904,7 +910,7 @@ function renderPerson(id){
   }
   var dl=div('',info);dl.style.marginTop='16px';
   dl.appendChild(btn('刪除這個人',function(){delPerson(p)},'danger'));
-  show();sheet.scrollTop=0;ensureVisible(p.x,p.y);
+  show();if(same)sheet.scrollTop=keep;else{sheet.scrollTop=0;ensureVisible(p.x,p.y)}
 }
 function ensureVisible(x,y){
   var top=svg.getBoundingClientRect().top, side=sheet.hidden||WIDE.matches, sh=side?0:sheet.getBoundingClientRect().top-top;
@@ -929,7 +935,7 @@ function pickUnion(p,us,cb){
   });
 }
 function selectUnion(id){
-  var u=U(id);if(!u)return;selU=id;selN=null;selId=null;draw(world,false);
+  lastPanel=null;var u=U(id);if(!u)return;selU=id;selN=null;selId=null;draw(world,false);
   var a=P(u.a),b=P(u.b);
   sheet.innerHTML='';sheet.hidden=false;
   var head=div('head',sheet);var hb=document.createElement('b');hb.textContent=(a?name(a):'?')+' ＆ '+(b?name(b):'?');head.appendChild(hb);
