@@ -424,20 +424,26 @@ $('tidy').onclick=tidy;
 
 /* ---------- drawing ---------- */
 function el(tag,attrs,parent){var e=document.createElementNS(NS,tag);for(var k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e}
+function S(){store.settings=store.settings||{};return store.settings}
+function selfStyle(){return S().selfStyle||C.selfStyle||'double'}
+function roc(){return S().era==='roc'}
+function showY(ad){var n=parseInt(ad,10);if(!n)return '';return roc()?'民'+(n-1911):String(n)}
+function inY(ad){var n=parseInt(ad,10);if(!n)return '';return String(roc()?n-1911:n)} // value shown in an input
+function fromInput(v){var n=parseInt(v,10);if(!n)return '';return String(roc()?n+1911:n)}
 function age(p){
   var b=parseInt(p.birth,10);if(!b)return '';
   var end=p.dead?parseInt(p.death,10):new Date().getFullYear();
   if(!end)return '';var a=end-b;return a>=0&&a<150?String(a):'';
 }
 function years(p){
-  if(p.birth&&p.dead&&p.death)return p.birth+'–'+p.death;
-  if(p.birth)return p.birth+(p.dead?'–?':'');
-  if(p.dead&&p.death)return '歿 '+p.death;
+  if(p.birth&&p.dead&&p.death)return showY(p.birth)+'–'+showY(p.death);
+  if(p.birth)return showY(p.birth)+'年生';
+  if(p.dead&&p.death)return showY(p.death)+'年歿';
   return '';
 }
 function unionYears(u){
-  var t=[];if(u.start)t.push((u.type==='cohab'?'同居 ':'結 ')+u.start);
-  if(u.end)t.push((u.type==='separated'?'分 ':u.type==='divorced'?'離 ':'止 ')+u.end);
+  var t=[];if(u.start)t.push((u.type==='cohab'?'同居 ':'結 ')+showY(u.start));
+  if(u.end)t.push((u.type==='separated'?'分 ':u.type==='divorced'?'離 ':'止 ')+showY(u.end));
   return t.join(' / ');
 }
 function colour(items){ // items {id,row,x0,x1}; overlapping intervals in a row get different levels
@@ -548,9 +554,16 @@ function draw(target,forExport){
     var ks=kids(u.id),mx,uy;
     if(a&&b){
       var l=a.x<b.x?a:b,r=a.x<b.x?b:a;
-      uy=Math.max(a.y,b.y)+R+12+(lv.u[u.id]||0)*14;
-      var dash=u.type==='cohab'?'6 5':null;
-      var path='M'+l.x+' '+(l.y+R)+'V'+uy+'H'+r.x+'V'+(r.y+R);
+      var dash=u.type==='cohab'?'6 5':null, path;
+      var mid=S().uline==='mid'&&Math.abs(a.y-b.y)<1&&!C.people.some(function(o){return o!==a&&o!==b&&Math.abs(o.y-a.y)<ROW/2&&o.x>l.x+1&&o.x<r.x-1});
+      if(mid){ // straight line between the two symbols, at their centre height
+        uy=a.y;
+        var ed=function(p){return R+(p.sex==='u'?4:0)+(p.self&&selfStyle()!=='fill'?5:0)};
+        path='M'+(l.x+ed(l))+' '+uy+'H'+(r.x-ed(r));
+      }else{
+        uy=Math.max(a.y,b.y)+R+12+(lv.u[u.id]||0)*14;
+        path='M'+l.x+' '+(l.y+R)+'V'+uy+'H'+r.x+'V'+(r.y+R);
+      }
       var pe=el('path',{d:path},lines);if(dash)pe.setAttribute('stroke-dasharray',dash);
       if(selU===u.id&&!forExport)el('path',{d:path,stroke:'#a68d6c','stroke-width':6,opacity:.45},lines);
       mx=dropX(u);
@@ -559,7 +572,7 @@ function draw(target,forExport){
       else sx=ks.length?(l.x+mx)/2:mx; // away from child drop line
       var yr=unionYears(u);
       if(yr){ // stacked in the gap between the two symbols on that row
-        var lx=an?(an.p.x+an.nb.x)/2:mx, ly=(an?an.p.y:Math.max(a.y,b.y));
+        var lx=an?(an.p.x+an.nb.x)/2:mx, ly=(an?an.p.y:Math.max(a.y,b.y))-(mid?14+(yr.split(' / ').length-1)*7:0);
         yr.split(' / ').forEach(function(line,i,arr){
           var tt=el('text',{x:lx,y:ly+4+(i-(arr.length-1)/2)*14,'text-anchor':'middle','font-size':11,fill:'#333',stroke:'#fff','stroke-width':3,'paint-order':'stroke'},target);tt.textContent=line;
         });
@@ -580,7 +593,7 @@ function draw(target,forExport){
       var xs=ks.map(function(k){var gp=k.twin&&groups[k.twin];return gp&&gp.length>1?gp.reduce(function(sm,q){return sm+q.x},0)/gp.length:k.x}).concat([mx]);
       el('path',{d:'M'+mx+' '+uy+'V'+cy},lines);
       if(Math.max.apply(null,xs)-Math.min.apply(null,xs)>0.5)el('path',{d:'M'+Math.min.apply(null,xs)+' '+cy+'H'+Math.max.apply(null,xs)},lines);
-      function topY(k){return k.y-R-(k.self&&C.selfStyle!=='fill'?5:0)}
+      function topY(k){return k.y-R-(k.self&&selfStyle()!=='fill'?5:0)}
       ks.forEach(function(k){
         var gp=k.twin&&groups[k.twin], pe;
         if(gp&&gp.length>1){
@@ -602,7 +615,7 @@ function draw(target,forExport){
     if(!forExport)g.dataset.p=p.id;
     if(selId===p.id&&!forExport&&!homeMode)el('circle',{r:R+12,fill:'#a68d6c',opacity:.25},g);
     if(homeMode&&p.home&&!forExport)el('circle',{r:R+12,fill:'#c9a77c',opacity:.4},g);
-    var selfFill=p.self&&C.selfStyle==='fill', halfIll=p.ill&&C.selfStyle==='fill'&&!p.self;
+    var selfFill=p.self&&selfStyle()==='fill', halfIll=p.ill&&selfStyle()==='fill'&&!p.self;
     var dark=selfFill||(p.ill&&!halfIll);
     var fill=selfFill?'#222':(p.ill&&!halfIll)?'#555':'#fff', col=dark?'#fff':'#222';
     function shape(r,f){
@@ -915,25 +928,17 @@ function renderPerson(id){
     },p[o[0]]?'on':''));
   });
   if(p.pu)ck.appendChild(btn('收養（虛線）',function(){snapshot();p.adopted=!p.adopted;commit();select(id)},p.adopted?'on':''));
-  if(p.self){
-    div('lab',info,'案主畫法（整張圖）');
-    var ss=div('seg',info);
-    [['double','雙層框'],['fill','塗黑']].forEach(function(o){
-      ss.appendChild(btn(o[1],function(){snapshot();C.selfStyle=o[0];commit();select(id)},(C.selfStyle||'double')===o[0]?'on':''));
-    });
-    if(C.selfStyle==='fill')div('small',info,'案主塗黑時，其他人的「疾病／特殊」改成塗一半，才分得出來。');
-  }
   div('lab',info,'同住');
   var hs=div('chk',info);
   hs.appendChild(btn(p.home?'✓ 同住（已圈進）':'同住（圈進來）',function(){snapshot();p.home=!p.home;commit();select(id)},p.home?'on':''));
   hs.appendChild(btn('圈選模式 ›',startHome));
   var two=div('two',info);
   var c1=div('',two),c2=div('',two);if(p.self)c2.hidden=true;
-  div('lab',c1,'出生年（西元）');div('lab',c2,'過世年');
-  var by=document.createElement('input');by.type='number';by.inputMode='numeric';by.placeholder='例：1960';by.value=p.birth;
-  by.oninput=function(){touch();p.birth=by.value.trim();save();draw(world,false)};c1.appendChild(by);
-  var dy=document.createElement('input');dy.type='number';dy.inputMode='numeric';dy.placeholder=p.dead?'不詳可空白':'在世免填';dy.value=p.death;
-  dy.oninput=function(){touch();p.death=dy.value.trim();if(p.death&&!p.dead){p.dead=true;render();}save();draw(world,false)};c2.appendChild(dy);
+  div('lab',c1,'出生年（'+(roc()?'民國':'西元')+'）');div('lab',c2,'過世年');
+  var by=document.createElement('input');by.type='number';by.inputMode='numeric';by.placeholder=roc()?'例：49':'例：1960';by.value=inY(p.birth);
+  by.oninput=function(){touch();p.birth=fromInput(by.value);save();draw(world,false)};c1.appendChild(by);
+  var dy=document.createElement('input');dy.type='number';dy.inputMode='numeric';dy.placeholder=p.dead?'不詳可空白':'在世免填';dy.value=inY(p.death);
+  dy.oninput=function(){touch();p.death=fromInput(dy.value);if(p.death&&!p.dead){p.dead=true;render();}save();draw(world,false)};c2.appendChild(dy);
 
   var gr=div('grid',addBox);
   gr.appendChild(btn('＋ 父母',function(){addParents(p)}));
@@ -1002,8 +1007,8 @@ function selectUnion(id){
   div('lab',c1,u.type==='cohab'?'同居年':'結婚年');div('lab',c2,u.type==='divorced'?'離婚年':u.type==='separated'?'分居年':'結束年');
   var snapped=false;
   [['start',c1],['end',c2]].forEach(function(o){
-    var inp=document.createElement('input');inp.type='number';inp.inputMode='numeric';inp.placeholder='西元，可空白';inp.value=u[o[0]]||'';
-    inp.oninput=function(){if(!snapped){snapshot();snapped=true}u[o[0]]=inp.value.trim();save();draw(world,false)};o[1].appendChild(inp);
+    var inp=document.createElement('input');inp.type='number';inp.inputMode='numeric';inp.placeholder=(roc()?'民國':'西元')+'，可空白';inp.value=inY(u[o[0]]);
+    inp.oninput=function(){if(!snapped){snapshot();snapped=true}u[o[0]]=fromInput(inp.value);save();draw(world,false)};o[1].appendChild(inp);
   });
   div('lab',sheet,'加這段婚姻的子女');
   var gr=div('grid',sheet);
@@ -1064,6 +1069,8 @@ $('menu').onclick=function(){
     mi('⤓ 存成檔案（備份／換電腦）',function(){closeModal();saveFile()});
     mi('⤒ 開啟檔案',function(){closeModal();openFile()});
     box.appendChild(document.createElement('hr'));
+    mi('⚙ 設定',function(){closeModal();settings()});
+    box.appendChild(document.createElement('hr'));
     mi('清空這張',function(){if(!C.people.length)return;snapshot();C.people=[];C.unions=[];C.notes=[];closeModal();closeSheet();commit()},'danger');
     div('small',box,'<p>資料存在這個瀏覽器裡。要換裝置或備份，用「存成檔案」，再到另一邊「開啟檔案」。</p>');
   },$('menu'));
@@ -1080,6 +1087,22 @@ function openFile(){
     catch(e){alert('這不是家系圖的檔案')}
   })};
   inp.click();
+}
+function settings(){
+  openModal('設定',function(box){
+    div('lab',box,'案主畫法');
+    var a=div('seg',box);
+    [['double','雙層框'],['fill','塗黑']].forEach(function(o){a.appendChild(btn(o[1],function(){S().selfStyle=o[0];save();render();if(P(selId))renderPerson(selId);settings()},(S().selfStyle||'double')===o[0]?'on':''))});
+    div('small',box,'<p>選「塗黑」時，其他人的「疾病／特殊」會改成塗一半，才分得出來。</p>');
+    div('lab',box,'年份顯示');
+    var e=div('seg',box);
+    [['ad','西元'],['roc','民國']].forEach(function(o){e.appendChild(btn(o[1],function(){S().era=o[0];save();render();if(P(selId))renderPerson(selId);settings()},(S().era||'ad')===o[0]?'on':''))});
+    div('small',box,'<p>民國會顯示成「民79年生」；輸入出生年時也用民國填。已填的年份會自動換算，不用重打。</p>');
+    div('lab',box,'婚姻線位置');
+    var m=div('seg',box);
+    [['below','畫在下方'],['mid','兩人中間']].forEach(function(o){m.appendChild(btn(o[1],function(){S().uline=o[0];save();render();settings()},(S().uline||'below')===o[0]?'on':''))});
+    div('small',box,'<p>「兩人中間」是在兩個符號正中間拉一條橫線；如果兩人中間隔著別人（例如多段婚姻），那條線還是會畫在下方，才不會穿過別人。</p>');
+  });
 }
 function legend(){
   openModal('符號說明',function(box){
