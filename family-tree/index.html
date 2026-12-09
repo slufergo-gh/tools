@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="家系圖">
 <title>家系圖</title>
 <style>
-:root{--bg:#f4efe7;--panel:#fffaf3;--line:#e3d9cb;--fg:#4a443c;--muted:#958b7e;--accent:#a68d6c;--blue:#f1e8d8;--blueB:#cbb48e;--peach:#f7e7e4;--peachB:#d8aaa4;color-scheme:light}
+:root{--bg:#f4efe7;--panel:#fffaf3;--line:#e3d9cb;--fg:#4a443c;--muted:#958b7e;--accent:#a68d6c;--blue:#f3ecdf;--blueB:#cdbb9a;--peach:#ead9c3;--peachB:#a97c4f;color-scheme:light}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);
@@ -23,9 +23,10 @@ button.danger{color:#c0605a}
   padding:calc(8px + env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) 8px max(10px,env(safe-area-inset-left,0px));
   background:var(--bg);border-bottom:1px solid var(--line)}
 #top a{color:var(--muted);text-decoration:none;font-size:22px;padding:0 4px}
-#title{flex:1;min-width:0;font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:none;border:0;text-align:right;padding:6px 4px}
+#title{flex:1;min-width:0;font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:none;border:0;text-align:center;padding:6px 4px;position:absolute;left:50%;transform:translateX(-50%);max-width:34vw}
+#help{margin-left:auto}
 #top button{padding:7px 10px;font-size:14px;white-space:nowrap}
-@media (max-width:480px){#top{gap:4px}#top button{padding:7px 8px}#top .wide{display:none}#title{font-size:15px}}
+@media (max-width:480px){#top{gap:4px}#top button{padding:7px 8px}#top .wide{display:none}#title{font-size:15px;position:static;transform:none;max-width:none;flex:1}}
 #stage{position:fixed;left:0;right:0;bottom:0;top:calc(53px + env(safe-area-inset-top,0px));background:#fff;touch-action:none;overflow:hidden;background:#fffdf9}
 #svg{width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none}
 #empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#555;pointer-events:none}
@@ -93,14 +94,14 @@ textarea{min-height:60px;resize:vertical}
 .tabs{display:flex;gap:6px;margin:14px 0 0;padding:0 2px}
 .tabs button{flex:1;border:1px solid var(--line);border-bottom:0;border-radius:12px 12px 0 0;padding:10px 4px;font-size:15px;background:#ece5da;color:var(--muted)}
 .tabs button[data-t=add].on{background:var(--blue);border-color:var(--blueB);color:#6b5434;font-weight:600}
-.tabs button[data-t=info].on{background:var(--peach);border-color:var(--peachB);color:#8a4f4a;font-weight:600}
+.tabs button[data-t=info].on{background:var(--peach);border-color:var(--peachB);color:#5e3f22;font-weight:600}
 .pane{border:1px solid;border-radius:0 0 14px 14px;padding:12px 10px 14px;margin-bottom:6px}
 .pane.add{background:var(--blue);border-color:var(--blueB)}
 .pane.info{background:var(--peach);border-color:var(--peachB)}
 .pane .lab:first-child{margin-top:0}
 .pane button{background:rgba(255,255,255,.75);border-color:rgba(120,100,70,.18)}
 .pane.add button.on{background:#e3d2b3;border-color:#a68d6c;color:#5c4526}
-.pane.info button.on{background:#efcdc8;border-color:#c48880;color:#7a3f3a}
+.pane.info button.on{background:#d4b48c;border-color:#8c6238;color:#4a2f16}
 .pane input,.pane textarea{background:#fff;border-color:rgba(120,100,70,.2)}
 .head .x{padding:8px 12px;font-size:14px;color:var(--fg)}
 .small{font-size:13px;color:var(--muted);line-height:1.6}
@@ -593,7 +594,7 @@ function draw(target,forExport){
     var g=el('g',{transform:'translate('+p.x+' '+p.y+')'},target);
     if(!forExport)g.dataset.p=p.id;
     if(selId===p.id&&!forExport&&!homeMode)el('circle',{r:R+12,fill:'#a68d6c',opacity:.25},g);
-    if(homeMode&&p.home&&!forExport)el('circle',{r:R+12,fill:'#d8aaa4',opacity:.4},g);
+    if(homeMode&&p.home&&!forExport)el('circle',{r:R+12,fill:'#c9a77c',opacity:.4},g);
     var selfFill=p.self&&C.selfStyle==='fill', halfIll=p.ill&&C.selfStyle==='fill'&&!p.self;
     var dark=selfFill||(p.ill&&!halfIll);
     var fill=selfFill?'#222':(p.ill&&!halfIll)?'#555':'#fff', col=dark?'#fff':'#222';
@@ -884,7 +885,7 @@ function renderPerson(id){
   div('lab',info,'同住');
   var hs=div('chk',info);
   hs.appendChild(btn(p.home?'✓ 同住（已圈進）':'同住（圈進來）',function(){snapshot();p.home=!p.home;commit();select(id)},p.home?'on':''));
-  hs.appendChild(btn('到圈選模式，一次點多人 ›',startHome));
+  hs.appendChild(btn('圈選模式 ›',startHome));
   var two=div('two',info);
   var c1=div('',two),c2=div('',two);if(p.self)c2.hidden=true;
   div('lab',c1,'出生年（西元）');div('lab',c2,'過世年');
