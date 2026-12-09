@@ -559,10 +559,11 @@ function draw(target,forExport){
     }else{var s=a||b;mx=s.x;uy=s.y+R}
     if(ks.length){
       var cy=Math.min.apply(null,ks.map(function(k){return k.y}))-R-18-(lv.k[u.id]||0)*12-(ks.some(function(k){return k.twin&&ks.filter(function(q){return q.twin===k.twin}).length>1})?46:0);
-      var xs=ks.map(function(k){return k.x}).concat([mx]);
-      el('path',{d:'M'+mx+' '+uy+'V'+cy},lines);
-      el('path',{d:'M'+Math.min.apply(null,xs)+' '+cy+'H'+Math.max.apply(null,xs)},lines);
       var groups={};ks.forEach(function(k){if(k.twin)(groups[k.twin]=groups[k.twin]||[]).push(k)});
+      // the sibling line only reaches each child's own drop point; multiples hang from their shared apex
+      var xs=ks.map(function(k){var gp=k.twin&&groups[k.twin];return gp&&gp.length>1?gp.reduce(function(sm,q){return sm+q.x},0)/gp.length:k.x}).concat([mx]);
+      el('path',{d:'M'+mx+' '+uy+'V'+cy},lines);
+      if(Math.max.apply(null,xs)-Math.min.apply(null,xs)>0.5)el('path',{d:'M'+Math.min.apply(null,xs)+' '+cy+'H'+Math.max.apply(null,xs)},lines);
       function topY(k){return k.y-R-(k.self&&C.selfStyle!=='fill'?5:0)}
       ks.forEach(function(k){
         var gp=k.twin&&groups[k.twin], pe;
