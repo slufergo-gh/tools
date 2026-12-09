@@ -25,6 +25,7 @@ button.danger{color:#c0605a}
 #top a{color:var(--muted);text-decoration:none;font-size:22px;padding:0 4px}
 #title{flex:1;min-width:0;font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:none;border:0;text-align:right;padding:6px 4px}
 #top button{padding:7px 10px;font-size:14px;white-space:nowrap}
+@media (max-width:480px){#top{gap:4px}#top button{padding:7px 8px}#top .wide{display:none}#title{font-size:15px}}
 #stage{position:fixed;left:0;right:0;bottom:0;top:calc(53px + env(safe-area-inset-top,0px));background:#fff;touch-action:none;overflow:hidden;background:#fffdf9}
 #svg{width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none}
 #empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#555;pointer-events:none}
@@ -59,6 +60,13 @@ textarea{min-height:60px;resize:vertical}
 .grid button{padding:12px 6px;font-size:15px}
 .modal{position:fixed;inset:0;z-index:9;background:rgba(74,68,60,.35);display:flex;align-items:flex-end;justify-content:center}
 .modal .sheet{position:relative;box-shadow:none;width:100%}
+.modal.drop{background:transparent;display:block;top:calc(53px + env(safe-area-inset-top,0px))}
+.modal.drop .sheet{position:fixed;bottom:auto;width:min(330px,calc(100vw - 16px));max-height:calc(100vh - 80px);border:1px solid var(--line);border-radius:14px;
+  padding:10px 12px 12px;box-shadow:0 8px 28px rgba(90,70,40,.22);margin:0}
+.modal.drop .dhead{font-size:12px;color:var(--muted);margin:2px 2px 6px;letter-spacing:.05em}
+.modal.drop .mi{display:block;width:100%;text-align:left;padding:11px 12px;margin:0 0 4px;border-radius:10px;font-size:15px;border:0;background:transparent}
+.modal.drop .mi:hover,.modal.drop .mi:active{background:var(--blue)}
+.modal.drop hr{border:0;border-top:1px solid var(--line);margin:6px 0}
 #strip{position:fixed;left:0;bottom:0;top:calc(53px + env(safe-area-inset-top,0px));width:calc(66px + env(safe-area-inset-left,0px));z-index:6;
   background:var(--bg);border-right:1px solid var(--line);overflow-y:auto;padding:6px 5px calc(10px + env(safe-area-inset-bottom,0px)) calc(5px + env(safe-area-inset-left,0px));
   display:flex;flex-direction:column;gap:5px}
@@ -106,6 +114,7 @@ textarea{min-height:60px;resize:vertical}
   <button id="tidy" type="button">整理</button>
   <button id="out" type="button">輸出</button>
   <button id="title" type="button">家系圖</button>
+  <button id="help" type="button" title="符號說明">？<span class="wide">說明</span></button>
 </div>
 <div id="stage">
   <svg id="svg" xmlns="http://www.w3.org/2000/svg"><g id="world"></g></svg>
@@ -962,11 +971,25 @@ function selectUnion(id){
 
 /* ---------- modal ---------- */
 var modal=$('modal'),msheet=$('msheet');
-function openModal(title,build){
-  msheet.innerHTML='';var head=div('head',msheet);var hb=document.createElement('b');hb.textContent=title;head.appendChild(hb);
-  head.appendChild(btn('關閉',closeModal));build(msheet);modal.hidden=false;
+function openModal(title,build,anchor,align){
+  if(anchor&&!modal.hidden&&modal.dataset.anchor===anchor.id){closeModal();return} // second tap closes it
+  modal.dataset.anchor=anchor?anchor.id:'';
+  msheet.innerHTML='';
+  if(anchor){ // drop-down under a top-bar button
+    modal.classList.add('drop');
+    var r=anchor.getBoundingClientRect();
+    msheet.style.top=(r.bottom+6)+'px';
+    if(align==='right'){msheet.style.right=Math.max(8,window.innerWidth-r.right)+'px';msheet.style.left='auto'}
+    else{var dw=Math.min(330,window.innerWidth-16);msheet.style.left=Math.max(8,Math.min(r.left,window.innerWidth-dw-8))+'px';msheet.style.right='auto'}
+    if(title){var h=div('dhead',msheet);h.textContent=title}
+  }else{
+    modal.classList.remove('drop');msheet.style.top=msheet.style.left=msheet.style.right='';
+    var head=div('head',msheet);var hb=document.createElement('b');hb.textContent=title;head.appendChild(hb);
+    head.appendChild(btn('關閉',closeModal));
+  }
+  build(msheet);modal.hidden=false;
 }
-function closeModal(){modal.hidden=true}
+function closeModal(){modal.hidden=true;modal.dataset.anchor=''}
 modal.addEventListener('click',function(e){if(e.target===modal)closeModal()});
 
 /* ---------- title / charts menu ---------- */
@@ -986,15 +1009,18 @@ $('menu').onclick=function(){
         if(c.id===store.cur)switchTo(store.charts[0].id);else{save();$('menu').onclick()}
       },'danger'));
     });
-    var g=div('grid',box);g.style.marginTop='12px';
-    g.appendChild(btn('＋ 新的家系圖',function(){var c=newChart('家系圖 '+(store.charts.length+1));store.charts.push(c);switchTo(c.id)},'pri'));
-    g.appendChild(btn('複製這張',function(){var c=JSON.parse(JSON.stringify(C));c.id=uid();c.title=C.title+' 副本';store.charts.push(c);switchTo(c.id)}));
-    g.appendChild(btn('存成檔案',saveFile));
-    g.appendChild(btn('開啟檔案',openFile));
-    g.appendChild(btn('符號說明',legend));
-    g.appendChild(btn('清空這張',function(){if(!C.people.length)return;snapshot();C.people=[];C.unions=[];C.notes=[];closeModal();closeSheet();commit()},'danger'));
-    div('small',box,'<p>資料只存在這支手機的瀏覽器裡。要換手機或備份，用「存成檔案」，再到另一邊「開啟檔案」。</p>');
-  });
+    box.appendChild(document.createElement('hr'));
+    function mi(label,fn,cls){var b=btn(label,fn,'mi'+(cls?' '+cls:''));box.appendChild(b);return b}
+    mi('＋ 新的家系圖',function(){var c=newChart('家系圖 '+(store.charts.length+1));store.charts.push(c);switchTo(c.id)});
+    mi('✎ 改這張的名稱',function(){closeModal();$('title').onclick()});
+    mi('⧉ 複製這張',function(){var c=JSON.parse(JSON.stringify(C));c.id=uid();c.title=C.title+' 副本';store.charts.push(c);switchTo(c.id)});
+    box.appendChild(document.createElement('hr'));
+    mi('⤓ 存成檔案（備份／換電腦）',function(){closeModal();saveFile()});
+    mi('⤒ 開啟檔案',function(){closeModal();openFile()});
+    box.appendChild(document.createElement('hr'));
+    mi('清空這張',function(){if(!C.people.length)return;snapshot();C.people=[];C.unions=[];C.notes=[];closeModal();closeSheet();commit()},'danger');
+    div('small',box,'<p>資料存在這個瀏覽器裡。要換裝置或備份，用「存成檔案」，再到另一邊「開啟檔案」。</p>');
+  },$('menu'));
 };
 function switchTo(id){store.cur=id;C=chart();undoStack=[];save();closeModal();closeSheet();render();fit()}
 function saveFile(){
@@ -1027,15 +1053,24 @@ function legend(){
     '<rect x="230" y="232" width="96" height="56" rx="24"/><text x="248" y="265" fill="#222" stroke="none">同住家人</text>'+
     '</g></svg>';
     div('small',d,'<p>雙胞胎：子女線從同一點斜著分岔；同卵雙胞胎再加一條橫線。符號裡的「?」表示這個人不詳（例如父不詳）。符號裡的數字是年齡（用出生年自動算）。點婚姻線可以改成離婚、分居、同居。</p>');
-  });
+  },$('help'),'right');
 }
+$('help').onclick=legend;
 
 /* ---------- export ---------- */
 function shareOrDownload(blob,fname){
-  var file;try{file=new File([blob],fname,{type:blob.type})}catch(e){}
-  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
-    navigator.share({files:[file],title:fname}).catch(function(){});return;
+  function download(){
+    var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fname;document.body.appendChild(a);a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},4000);
+    hint('已下載：'+fname);
   }
+  // phones: share sheet (save to Files / LINE / mail); computers: plain download
+  var phone=window.matchMedia('(pointer:coarse)').matches;
+  var file;try{file=new File([blob],fname,{type:blob.type})}catch(e){}
+  if(phone&&file&&navigator.canShare&&navigator.canShare({files:[file]})){
+    navigator.share({files:[file],title:fname}).catch(function(err){if(!err||err.name!=='AbortError')download()});return;
+  }
+  download();return;
   var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fname;document.body.appendChild(a);a.click();
   setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},2000);
 }
@@ -1055,13 +1090,13 @@ function exportSVG(){
 $('out').onclick=function(){
   if(!C.people.length){hint('先新增人物');return}
   openModal('輸出',function(box){
-    var g=div('grid',box);
-    g.appendChild(btn('圖片（PNG）',function(){closeModal();exportPNG()},'pri'));
-    g.appendChild(btn('向量圖（SVG）',function(){closeModal();var r=exportSVG();shareOrDownload(new Blob([new XMLSerializer().serializeToString(r.svg)],{type:'image/svg+xml'}),(C.title||'家系圖')+'.svg')}));
-    g.appendChild(btn('列印／存 PDF',function(){closeModal();printIt()}));
-    g.appendChild(btn('存成檔案（可再編輯）',function(){closeModal();saveFile()}));
-    div('small',box,'<p>圖片可以直接貼進 Word 報告；SVG 放大不會糊。</p>');
-  });
+    function mi(label,fn){box.appendChild(btn(label,fn,'mi'))}
+    mi('圖片（PNG），可貼進 Word',function(){closeModal();exportPNG()});
+    mi('向量圖（SVG），放大不糊',function(){closeModal();var r=exportSVG();shareOrDownload(new Blob([new XMLSerializer().serializeToString(r.svg)],{type:'image/svg+xml'}),(C.title||'家系圖')+'.svg')});
+    mi('列印／存成 PDF',function(){closeModal();printIt()});
+    box.appendChild(document.createElement('hr'));
+    mi('存成檔案（之後可再編輯）',function(){closeModal();saveFile()});
+  },$('out'));
 };
 function exportPNG(){
   var r=exportSVG(),scale=Math.min(3,4000/Math.max(r.W,r.H));
