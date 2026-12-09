@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="家系圖">
 <title>家系圖</title>
 <style>
-:root{--bg:#f4efe7;--panel:#fffaf3;--line:#e3d9cb;--fg:#4a443c;--muted:#958b7e;--accent:#a68d6c;--blue:#f1e8d8;--blueB:#cbb48e;--peach:#f7e7e4;--peachB:#d8aaa4;color-scheme:light}
+:root{--bg:#f4efe7;--panel:#fffaf3;--line:#e3d9cb;--fg:#4a443c;--muted:#958b7e;--accent:#a68d6c;--blue:#f3ecdf;--blueB:#cdbb9a;--peach:#ead9c3;--peachB:#a97c4f;color-scheme:light}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);
@@ -23,9 +23,10 @@ button.danger{color:#c0605a}
   padding:calc(8px + env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) 8px max(10px,env(safe-area-inset-left,0px));
   background:var(--bg);border-bottom:1px solid var(--line)}
 #top a{color:var(--muted);text-decoration:none;font-size:22px;padding:0 4px}
-#title{flex:1;min-width:0;font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:none;border:0;text-align:right;padding:6px 4px}
+#title{flex:1;min-width:0;font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:none;border:0;text-align:center;padding:6px 4px;position:absolute;left:50%;transform:translateX(-50%);max-width:34vw}
+#help{margin-left:auto}
 #top button{padding:7px 10px;font-size:14px;white-space:nowrap}
-@media (max-width:480px){#top{gap:4px}#top button{padding:7px 8px}#top .wide{display:none}#title{font-size:15px}}
+@media (max-width:480px){#top{gap:4px}#top button{padding:7px 8px}#top .wide{display:none}#title{font-size:15px;position:static;transform:none;max-width:none;flex:1}}
 #stage{position:fixed;left:0;right:0;bottom:0;top:calc(53px + env(safe-area-inset-top,0px));background:#fff;touch-action:none;overflow:hidden;background:#fffdf9}
 #svg{width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none}
 #empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#555;pointer-events:none}
@@ -93,15 +94,20 @@ textarea{min-height:60px;resize:vertical}
 .tabs{display:flex;gap:6px;margin:14px 0 0;padding:0 2px}
 .tabs button{flex:1;border:1px solid var(--line);border-bottom:0;border-radius:12px 12px 0 0;padding:10px 4px;font-size:15px;background:#ece5da;color:var(--muted)}
 .tabs button[data-t=add].on{background:var(--blue);border-color:var(--blueB);color:#6b5434;font-weight:600}
-.tabs button[data-t=info].on{background:var(--peach);border-color:var(--peachB);color:#8a4f4a;font-weight:600}
+.tabs button[data-t=info].on{background:var(--peach);border-color:var(--peachB);color:#5e3f22;font-weight:600}
 .pane{border:1px solid;border-radius:0 0 14px 14px;padding:12px 10px 14px;margin-bottom:6px}
 .pane.add{background:var(--blue);border-color:var(--blueB)}
 .pane.info{background:var(--peach);border-color:var(--peachB)}
 .pane .lab:first-child{margin-top:0}
 .pane button{background:rgba(255,255,255,.75);border-color:rgba(120,100,70,.18)}
 .pane.add button.on{background:#e3d2b3;border-color:#a68d6c;color:#5c4526}
-.pane.info button.on{background:#efcdc8;border-color:#c48880;color:#7a3f3a}
+.pane.info button.on{background:#d4b48c;border-color:#8c6238;color:#4a2f16}
 .pane input,.pane textarea{background:#fff;border-color:rgba(120,100,70,.2)}
+.notebox{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 10px 12px}
+.notebox .lab{margin-top:0}
+.notebox textarea{background:#fff}
+.delbox{margin-top:18px;padding-top:12px;border-top:1px dashed var(--line);text-align:center}
+.delbox button{width:100%;background:transparent;border-color:#e5c4c0}
 .head .x{padding:8px 12px;font-size:14px;color:var(--fg)}
 .small{font-size:13px;color:var(--muted);line-height:1.6}
 </style>
@@ -418,20 +424,26 @@ $('tidy').onclick=tidy;
 
 /* ---------- drawing ---------- */
 function el(tag,attrs,parent){var e=document.createElementNS(NS,tag);for(var k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e}
+function S(){store.settings=store.settings||{};return store.settings}
+function selfStyle(){return S().selfStyle||C.selfStyle||'double'}
+function roc(){return S().era==='roc'}
+function showY(ad){var n=parseInt(ad,10);if(!n)return '';return roc()?'民'+(n-1911):String(n)}
+function inY(ad){var n=parseInt(ad,10);if(!n)return '';return String(roc()?n-1911:n)} // value shown in an input
+function fromInput(v){var n=parseInt(v,10);if(!n)return '';return String(roc()?n+1911:n)}
 function age(p){
   var b=parseInt(p.birth,10);if(!b)return '';
   var end=p.dead?parseInt(p.death,10):new Date().getFullYear();
   if(!end)return '';var a=end-b;return a>=0&&a<150?String(a):'';
 }
 function years(p){
-  if(p.birth&&p.dead&&p.death)return p.birth+'–'+p.death;
-  if(p.birth)return p.birth+(p.dead?'–?':'');
-  if(p.dead&&p.death)return '歿 '+p.death;
+  if(p.birth&&p.dead&&p.death)return showY(p.birth)+'–'+showY(p.death);
+  if(p.birth)return showY(p.birth)+'年生';
+  if(p.dead&&p.death)return showY(p.death)+'年歿';
   return '';
 }
 function unionYears(u){
-  var t=[];if(u.start)t.push((u.type==='cohab'?'同居 ':'結 ')+u.start);
-  if(u.end)t.push((u.type==='separated'?'分 ':u.type==='divorced'?'離 ':'止 ')+u.end);
+  var t=[];if(u.start)t.push((u.type==='cohab'?'同居 ':'結 ')+showY(u.start));
+  if(u.end)t.push((u.type==='separated'?'分 ':u.type==='divorced'?'離 ':'止 ')+showY(u.end));
   return t.join(' / ');
 }
 function colour(items){ // items {id,row,x0,x1}; overlapping intervals in a row get different levels
@@ -505,6 +517,17 @@ function householdLoops(hm){
     var out=[l[0]];for(i=1;i<l.length;i++)if(i%3===0)out.push(l[i]);return out;
   });
 }
+function wrapNote(t,fs){ // long notes wrap instead of being cut off
+  var maxW=140/fs, out=[]; // ~140px wide; CJK = 1, latin = 0.55
+  (t||'').split('\n').forEach(function(line){
+    line=line.trim();if(!line)return;
+    var cur='',w=0;
+    for(var i=0;i<line.length;i++){var ch=line[i],cw=line.charCodeAt(i)>255?1:0.55;
+      if(w+cw>maxW&&cur){out.push(cur);cur='';w=0}cur+=ch;w+=cw}
+    if(cur)out.push(cur);
+  });
+  return out;
+}
 function hull(pts){
   pts.sort(function(a,b){return a[0]-b[0]||a[1]-b[1]});
   function cr(o,a,b){return (a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0])}
@@ -531,9 +554,16 @@ function draw(target,forExport){
     var ks=kids(u.id),mx,uy;
     if(a&&b){
       var l=a.x<b.x?a:b,r=a.x<b.x?b:a;
-      uy=Math.max(a.y,b.y)+R+12+(lv.u[u.id]||0)*14;
-      var dash=u.type==='cohab'?'6 5':null;
-      var path='M'+l.x+' '+(l.y+R)+'V'+uy+'H'+r.x+'V'+(r.y+R);
+      var dash=u.type==='cohab'?'6 5':null, path;
+      var mid=S().uline==='mid'&&Math.abs(a.y-b.y)<1&&!C.people.some(function(o){return o!==a&&o!==b&&Math.abs(o.y-a.y)<ROW/2&&o.x>l.x+1&&o.x<r.x-1});
+      if(mid){ // straight line between the two symbols, at their centre height
+        uy=a.y;
+        var ed=function(p){return R+(p.sex==='u'?4:0)+(p.self&&selfStyle()!=='fill'?5:0)};
+        path='M'+(l.x+ed(l))+' '+uy+'H'+(r.x-ed(r));
+      }else{
+        uy=Math.max(a.y,b.y)+R+12+(lv.u[u.id]||0)*14;
+        path='M'+l.x+' '+(l.y+R)+'V'+uy+'H'+r.x+'V'+(r.y+R);
+      }
       var pe=el('path',{d:path},lines);if(dash)pe.setAttribute('stroke-dasharray',dash);
       if(selU===u.id&&!forExport)el('path',{d:path,stroke:'#a68d6c','stroke-width':6,opacity:.45},lines);
       mx=dropX(u);
@@ -542,7 +572,7 @@ function draw(target,forExport){
       else sx=ks.length?(l.x+mx)/2:mx; // away from child drop line
       var yr=unionYears(u);
       if(yr){ // stacked in the gap between the two symbols on that row
-        var lx=an?(an.p.x+an.nb.x)/2:mx, ly=(an?an.p.y:Math.max(a.y,b.y));
+        var lx=an?(an.p.x+an.nb.x)/2:mx, ly=(an?an.p.y:Math.max(a.y,b.y))-(mid?14+(yr.split(' / ').length-1)*7:0);
         yr.split(' / ').forEach(function(line,i,arr){
           var tt=el('text',{x:lx,y:ly+4+(i-(arr.length-1)/2)*14,'text-anchor':'middle','font-size':11,fill:'#333',stroke:'#fff','stroke-width':3,'paint-order':'stroke'},target);tt.textContent=line;
         });
@@ -557,12 +587,13 @@ function draw(target,forExport){
       }
     }else{var s=a||b;mx=s.x;uy=s.y+R}
     if(ks.length){
-      var cy=Math.min.apply(null,ks.map(function(k){return k.y}))-R-18-(lv.k[u.id]||0)*12-(ks.some(function(k){return k.twin&&ks.filter(function(q){return q.twin===k.twin}).length>1})?26:0);
-      var xs=ks.map(function(k){return k.x}).concat([mx]);
-      el('path',{d:'M'+mx+' '+uy+'V'+cy},lines);
-      el('path',{d:'M'+Math.min.apply(null,xs)+' '+cy+'H'+Math.max.apply(null,xs)},lines);
+      var cy=Math.min.apply(null,ks.map(function(k){return k.y}))-R-18-(lv.k[u.id]||0)*12-(ks.some(function(k){return k.twin&&ks.filter(function(q){return q.twin===k.twin}).length>1})?46:0);
       var groups={};ks.forEach(function(k){if(k.twin)(groups[k.twin]=groups[k.twin]||[]).push(k)});
-      function topY(k){return k.y-R-(k.self&&C.selfStyle!=='fill'?5:0)}
+      // the sibling line only reaches each child's own drop point; multiples hang from their shared apex
+      var xs=ks.map(function(k){var gp=k.twin&&groups[k.twin];return gp&&gp.length>1?gp.reduce(function(sm,q){return sm+q.x},0)/gp.length:k.x}).concat([mx]);
+      el('path',{d:'M'+mx+' '+uy+'V'+cy},lines);
+      if(Math.max.apply(null,xs)-Math.min.apply(null,xs)>0.5)el('path',{d:'M'+Math.min.apply(null,xs)+' '+cy+'H'+Math.max.apply(null,xs)},lines);
+      function topY(k){return k.y-R-(k.self&&selfStyle()!=='fill'?5:0)}
       ks.forEach(function(k){
         var gp=k.twin&&groups[k.twin], pe;
         if(gp&&gp.length>1){
@@ -579,22 +610,12 @@ function draw(target,forExport){
       });
     }
   });
-  (C.notes||[]).forEach(function(n){
-    var g=el('g',{transform:'translate('+n.x+' '+n.y+')'},target);
-    if(!forExport)g.dataset.n=n.id;
-    var ls=(n.text||'（空白文字方塊）').split('\n'),fs=13,lh=18;
-    var w=Math.max.apply(null,ls.map(function(l){var c=0;for(var i=0;i<l.length;i++)c+=l.charCodeAt(i)>255?1:0.55;return c}))*fs+20,h=ls.length*lh+12;
-    n._w=w;n._h=h;
-    if(selN===n.id&&!forExport)el('rect',{x:-w/2-5,y:-h/2-5,width:w+10,height:h+10,rx:8,fill:'#a68d6c',opacity:.25},g);
-    el('rect',{x:-w/2,y:-h/2,width:w,height:h,rx:4,fill:'#fff',stroke:'#222','stroke-width':1.5},g);
-    ls.forEach(function(l,i){var t=el('text',{x:-w/2+10,y:-h/2+6+lh*(i+1)-4,'font-size':fs,fill:n.text?'#111':'#999'},g);t.textContent=l});
-  });
   C.people.forEach(function(p){
     var g=el('g',{transform:'translate('+p.x+' '+p.y+')'},target);
     if(!forExport)g.dataset.p=p.id;
     if(selId===p.id&&!forExport&&!homeMode)el('circle',{r:R+12,fill:'#a68d6c',opacity:.25},g);
-    if(homeMode&&p.home&&!forExport)el('circle',{r:R+12,fill:'#d8aaa4',opacity:.4},g);
-    var selfFill=p.self&&C.selfStyle==='fill', halfIll=p.ill&&C.selfStyle==='fill'&&!p.self;
+    if(homeMode&&p.home&&!forExport)el('circle',{r:R+12,fill:'#c9a77c',opacity:.4},g);
+    var selfFill=p.self&&selfStyle()==='fill', halfIll=p.ill&&selfStyle()==='fill'&&!p.self;
     var dark=selfFill||(p.ill&&!halfIll);
     var fill=selfFill?'#222':(p.ill&&!halfIll)?'#555':'#fff', col=dark?'#fff':'#222';
     function shape(r,f){
@@ -615,14 +636,30 @@ function draw(target,forExport){
     var ny=R+(p.self&&!selfFill?5:0)+30;
     var tn=el('text',{y:ny,'text-anchor':'middle','font-size':15,fill:'#111','font-weight':600,stroke:'#fff','stroke-width':5,'paint-order':'stroke','stroke-linejoin':'round'},g);
     tn.textContent=p.name||'';
-    var yr=years(p),extra=[];
-    if(yr)extra.push(yr+(p.dead&&a?'（'+a+'歲）':''));
-    if(p.note)p.note.split('\n').forEach(function(s){if(s.trim())extra.push(s.trim())});
-    extra.forEach(function(s,i){
-      var te=el('text',{y:ny+(p.name?17:2)+i*16,'text-anchor':'middle','font-size':12,fill:'#444',stroke:'#fff','stroke-width':4,'paint-order':'stroke','stroke-linejoin':'round'},g);
-      te.textContent=s.length>14?s.slice(0,13)+'…':s;
-    });
+    var yr=years(p),ly=ny+(p.name?17:2);
+    if(yr){var ty=el('text',{y:ly,'text-anchor':'middle','font-size':12,fill:'#444',stroke:'#fff','stroke-width':4,'paint-order':'stroke','stroke-linejoin':'round'},g);ty.textContent=yr+(p.dead&&a?'（'+a+'歲）':'');ly+=16}
+    var nfs=p.nfs||12,nlh=Math.round(nfs*1.35);
+    var nls=wrapNote(p.note,nfs);
+    if(nls.length){ // note block: small font option, can be nudged around its person
+      var gn=el('g',{transform:'translate('+(p.ndx||0)+' '+(p.ndy||0)+')'},g);
+      if(!forExport){gn.dataset.pn=p.id;el('rect',{x:-60,y:ly-nfs-2,width:120,height:nls.length*nlh+4,fill:'transparent'},gn)}
+      nls.forEach(function(x,i){
+        var te=el('text',{y:ly+i*nlh,'text-anchor':'middle','font-size':nfs,fill:'#444',stroke:'#fff','stroke-width':4,'paint-order':'stroke','stroke-linejoin':'round'},gn);
+        te.textContent=x;
+      });
+    }
     if(!forExport)el('rect',{x:-R-8,y:-R-8,width:2*R+16,height:2*R+16,fill:'transparent'},g);
+  });
+  (C.notes||[]).forEach(function(n){
+    var g=el('g',{transform:'translate('+n.x+' '+n.y+')'},target);
+    if(!forExport)g.dataset.n=n.id;
+    var ls=(n.text||'（空白文字方塊）').split('\n'),fs=n.fs||13,lh=Math.round(fs*1.4);
+    var w=Math.max.apply(null,ls.map(function(l){var c=0;for(var i=0;i<l.length;i++)c+=l.charCodeAt(i)>255?1:0.55;return c}))*fs+20,h=ls.length*lh+12;
+    n._w=w;n._h=h;
+    if(selN===n.id&&!forExport)el('rect',{x:-w/2-5,y:-h/2-5,width:w+10,height:h+10,rx:8,fill:'#a68d6c',opacity:.25},g);
+    if(n.border)el('rect',{x:-w/2,y:-h/2,width:w,height:h,rx:4,fill:'#fff',stroke:'#222','stroke-width':1.5},g);
+    else if(!forExport)el('rect',{x:-w/2,y:-h/2,width:w,height:h,fill:'transparent'},g);
+    ls.forEach(function(l,i){var t=el('text',{x:-w/2+10,y:-h/2+6+lh*(i+1)-Math.round(fs*0.3),'font-size':fs,fill:n.text?'#111':'#999',stroke:'#fff','stroke-width':3,'paint-order':'stroke','stroke-linejoin':'round'},g);t.textContent=l});
   });
 }
 function render(){
@@ -642,8 +679,8 @@ function bbox(){
   if(!C.people.length&&!(C.notes||[]).length)return null;
   var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
   (C.notes||[]).forEach(function(n){var w=(n._w||120)/2+10,h=(n._h||30)/2+10;x0=Math.min(x0,n.x-w);x1=Math.max(x1,n.x+w);y0=Math.min(y0,n.y-h);y1=Math.max(y1,n.y+h)});
-  C.people.forEach(function(p){x0=Math.min(x0,p.x-R-40);x1=Math.max(x1,p.x+R+40);y0=Math.min(y0,p.y-R-30);
-    var lines=1+(years(p)?1:0)+(p.note?p.note.split('\n').length:0);y1=Math.max(y1,p.y+R+30+lines*16)});
+  C.people.forEach(function(p){var dx=Math.abs(p.ndx||0);x0=Math.min(x0,p.x-R-40-dx);x1=Math.max(x1,p.x+R+40+dx);y0=Math.min(y0,p.y-R-30);
+    var lines=1+(years(p)?1:0)+wrapNote(p.note,p.nfs||12).length;y1=Math.max(y1,p.y+R+30+lines*16+Math.max(0,p.ndy||0))});
   return {x:x0,y:y0,w:x1-x0,h:y1-y0};
 }
 function fit(){
@@ -675,10 +712,11 @@ svg.addEventListener('pointerdown',function(e){
     pinch={d:Math.hypot(a.x-b.x,a.y-b.y),cx:(a.x+b.x)/2,cy:(a.y+b.y)/2};return;
   }
   var t=e.target, pg=t.closest&&t.closest('[data-p]'), ug=t.dataset&&t.dataset.u;
-  var ng=t.closest&&t.closest('[data-n]');
+  var ng=t.closest&&t.closest('[data-n]'), png=t.closest&&t.closest('[data-pn]');
   drag={start:local(e),last:local(e),moved:false,p:pg?P(pg.dataset.p):null,u:ug||null,n:ng?N(ng.dataset.n):null};
   if(drag.p){drag.ox=drag.p.x;drag.oy=drag.p.y}
   if(drag.n){drag.ox=drag.n.x;drag.oy=drag.n.y}
+  if(png&&!homeMode){drag.pn=P(png.dataset.pn);drag.ox=drag.pn.ndx||0;drag.oy=drag.pn.ndy||0;drag.p=null}
 });
 svg.addEventListener('pointermove',function(e){
   if(!ptrs[e.pointerId])return;
@@ -692,13 +730,17 @@ svg.addEventListener('pointermove',function(e){
   if(!drag)return;
   var pt=local(e);
   if(!drag.moved&&Math.hypot(pt.x-drag.start.x,pt.y-drag.start.y)>7){
-    drag.moved=true;if(drag.p||drag.n)snapshot();
+    drag.moved=true;if(drag.p||drag.n||drag.pn)snapshot();
   }
   if(!drag.moved)return;
   if(drag.p){
     var dx=(pt.x-drag.start.x)/view.s,dy=(pt.y-drag.start.y)/view.s;
     drag.p.x=Math.round((drag.ox+dx)/8)*8;
     drag.p.y=Math.round((drag.oy+dy)/(ROW/2))*(ROW/2);
+    draw(world,false);
+  }else if(drag.pn){ // keep a note close to its person
+    var nx=drag.ox+(pt.x-drag.start.x)/view.s, nyy=drag.oy+(pt.y-drag.start.y)/view.s;
+    drag.pn.ndx=Math.round(Math.max(-90,Math.min(90,nx)));drag.pn.ndy=Math.round(Math.max(-40,Math.min(70,nyy)));
     draw(world,false);
   }else if(drag.n){
     drag.n.x=Math.round(drag.ox+(pt.x-drag.start.x)/view.s);drag.n.y=Math.round(drag.oy+(pt.y-drag.start.y)/view.s);
@@ -714,7 +756,8 @@ function up(e){
   if(pinch){if(Object.keys(ptrs).length<2)pinch=null;drag=null;return}
   if(!drag)return;
   if(homeMode&&!drag.moved&&!drag.n){if(drag.p){snapshot();drag.p.home=!drag.p.home;commit();modeText()}drag=null;return}
-  if(drag.moved){if(drag.p||drag.n)endPersonDrag()}
+  if(drag.moved){if(drag.p||drag.n||drag.pn)endPersonDrag()}
+  else if(drag.pn)select(drag.pn.id,true);
   else if(drag.n)selectNote(drag.n.id);
   else if(drag.p)select(drag.p.id,true);
   else if(drag.u)selectUnion(drag.u);
@@ -755,8 +798,10 @@ function select(id,open){
 function addNote(){
   snapshot();C.notes=C.notes||[];
   var W=svg.clientWidth,H=svg.clientHeight,c=toWorld({x:W/2,y:Math.min(H/2,H-140)});
+  var b=C.people.length?bbox():null; // put it beside the chart, not on top of someone
+  if(b){c={x:b.x+b.w+90,y:b.y+30}}
   var n={id:uid(),x:Math.round(c.x),y:Math.round(c.y),text:''};C.notes.push(n);
-  commit();selectNote(n.id,true);
+  commit();selectNote(n.id,true);ensureVisible(n.x,n.y);
 }
 function selectNote(id,focus){
   lastPanel=null;var n=N(id);if(!n)return;selN=id;selU=null;selId=null;draw(world,false);renderStrip();
@@ -766,11 +811,21 @@ function selectNote(id,focus){
   div('small',sheet,'<p>寫特殊狀況或補充說明，可以拖到圖上任何位置。</p>');
   var ta=document.createElement('textarea');ta.value=n.text;ta.placeholder='例：案主與母親關係緊張，目前由外婆照顧';ta.style.minHeight='110px';
   var sn=false;ta.oninput=function(){if(!sn){snapshot();sn=true}n.text=ta.value;save();draw(world,false)};sheet.appendChild(ta);
+  var bs=div('seg',sheet);bs.style.marginTop='10px';
+  bs.appendChild(btn('無外框',function(){snapshot();n.border=false;commit();selectNote(id)},!n.border?'on':''));
+  bs.appendChild(btn('加外框',function(){snapshot();n.border=true;commit();selectNote(id)},n.border?'on':''));
+  sizeSeg(sheet,n.fs,13,function(v){snapshot();n.fs=v;commit();selectNote(id)});
   var g=div('grid',sheet);g.style.marginTop='12px';
   g.appendChild(btn('刪除這個文字方塊',function(){snapshot();C.notes=C.notes.filter(function(x){return x.id!==id});selN=null;commit();closeSheet();hint('已刪除，可按復原')},'danger'));
   if(focus)setTimeout(function(){ta.focus()},50);
 }
 $('addtxt').onclick=addNote;
+function sizeSeg(parent,cur,def,onpick){
+  var row=div('seg',parent);row.style.marginTop='8px';
+  [[def,'字：標準'],[def-2,'小'],[def-4,'更小']].forEach(function(o){
+    row.appendChild(btn(o[1],function(){onpick(o[0])},(cur||def)===o[0]?'on':''));
+  });
+}
 var homeMode=false;
 function startHome(){
   if(!C.people.length)return;
@@ -849,7 +904,7 @@ function renderPerson(id){
   nm.oninput=function(){touch();p.name=nm.value.trim();hb.textContent=name(p);save();renderStrip();draw(world,false)};
   sheet.appendChild(nm);
   var tabs=div('tabs',sheet),addBox=div('pane add',sheet),info=div('pane info',sheet);
-  [['add','加家人'],['info','標記與備註']].forEach(function(o){
+  [['add','加家人'],['info','標記']].forEach(function(o){
     var b=btn(o[1],function(){personTab=o[0];show()});b.dataset.t=o[0];tabs.appendChild(b);
   });
   function show(){
@@ -873,28 +928,17 @@ function renderPerson(id){
     },p[o[0]]?'on':''));
   });
   if(p.pu)ck.appendChild(btn('收養（虛線）',function(){snapshot();p.adopted=!p.adopted;commit();select(id)},p.adopted?'on':''));
-  if(p.self){
-    div('lab',info,'案主畫法（整張圖）');
-    var ss=div('seg',info);
-    [['double','雙層框'],['fill','塗黑']].forEach(function(o){
-      ss.appendChild(btn(o[1],function(){snapshot();C.selfStyle=o[0];commit();select(id)},(C.selfStyle||'double')===o[0]?'on':''));
-    });
-    if(C.selfStyle==='fill')div('small',info,'案主塗黑時，其他人的「疾病／特殊」改成塗一半，才分得出來。');
-  }
   div('lab',info,'同住');
   var hs=div('chk',info);
   hs.appendChild(btn(p.home?'✓ 同住（已圈進）':'同住（圈進來）',function(){snapshot();p.home=!p.home;commit();select(id)},p.home?'on':''));
-  hs.appendChild(btn('到圈選模式，一次點多人 ›',startHome));
+  hs.appendChild(btn('圈選模式 ›',startHome));
   var two=div('two',info);
   var c1=div('',two),c2=div('',two);if(p.self)c2.hidden=true;
-  div('lab',c1,'出生年（西元）');div('lab',c2,'過世年');
-  var by=document.createElement('input');by.type='number';by.inputMode='numeric';by.placeholder='例：1960';by.value=p.birth;
-  by.oninput=function(){touch();p.birth=by.value.trim();save();draw(world,false)};c1.appendChild(by);
-  var dy=document.createElement('input');dy.type='number';dy.inputMode='numeric';dy.placeholder=p.dead?'不詳可空白':'在世免填';dy.value=p.death;
-  dy.oninput=function(){touch();p.death=dy.value.trim();if(p.death&&!p.dead){p.dead=true;render();}save();draw(world,false)};c2.appendChild(dy);
-  div('lab',info,'備註（會顯示在名字下面，例如：職業、疾病、同住）');
-  var nt=document.createElement('textarea');nt.value=p.note;nt.placeholder='一行一項';
-  nt.oninput=function(){touch();p.note=nt.value;save();draw(world,false)};info.appendChild(nt);
+  div('lab',c1,'出生年（'+(roc()?'民國':'西元')+'）');div('lab',c2,'過世年');
+  var by=document.createElement('input');by.type='number';by.inputMode='numeric';by.placeholder=roc()?'例：49':'例：1960';by.value=inY(p.birth);
+  by.oninput=function(){touch();p.birth=fromInput(by.value);save();draw(world,false)};c1.appendChild(by);
+  var dy=document.createElement('input');dy.type='number';dy.inputMode='numeric';dy.placeholder=p.dead?'不詳可空白':'在世免填';dy.value=inY(p.death);
+  dy.oninput=function(){touch();p.death=fromInput(dy.value);if(p.death&&!p.dead){p.dead=true;render();}save();draw(world,false)};c2.appendChild(dy);
 
   var gr=div('grid',addBox);
   gr.appendChild(btn('＋ 父母',function(){addParents(p)}));
@@ -917,7 +961,14 @@ function renderPerson(id){
     var ul=div('chk',addBox);
     us.forEach(function(u){var o=P(partner(u,p.id));ul.appendChild(btn((o?'和 '+name(o):'單親')+'：'+TYPES[u.type]+' ›',function(){selectUnion(u.id)}))});
   }
-  var dl=div('',info);dl.style.marginTop='16px';
+  var nb=div('notebox',sheet);
+  div('lab',nb,'備註（顯示在名字下面，例如：職業、疾病）');
+  var nt=document.createElement('textarea');nt.value=p.note;nt.placeholder='一行一項';
+  nt.oninput=function(){touch();p.note=nt.value;save();draw(world,false)};nb.appendChild(nt);
+  sizeSeg(nb,p.nfs,12,function(v){snapshot();p.nfs=v;commit();select(id)});
+  div('small',nb,'<p style="margin:6px 0 0">備註可以在圖上直接拖動，在這個人附近調整位置。'+((p.ndx||p.ndy)?'':'')+'</p>');
+  if(p.ndx||p.ndy)nb.appendChild(btn('備註放回原位',function(){snapshot();p.ndx=0;p.ndy=0;commit();select(id)}));
+  var dl=div('delbox',sheet);
   dl.appendChild(btn('刪除這個人',function(){delPerson(p)},'danger'));
   show();if(same)sheet.scrollTop=keep;else{sheet.scrollTop=0;ensureVisible(p.x,p.y)}
 }
@@ -956,8 +1007,8 @@ function selectUnion(id){
   div('lab',c1,u.type==='cohab'?'同居年':'結婚年');div('lab',c2,u.type==='divorced'?'離婚年':u.type==='separated'?'分居年':'結束年');
   var snapped=false;
   [['start',c1],['end',c2]].forEach(function(o){
-    var inp=document.createElement('input');inp.type='number';inp.inputMode='numeric';inp.placeholder='西元，可空白';inp.value=u[o[0]]||'';
-    inp.oninput=function(){if(!snapped){snapshot();snapped=true}u[o[0]]=inp.value.trim();save();draw(world,false)};o[1].appendChild(inp);
+    var inp=document.createElement('input');inp.type='number';inp.inputMode='numeric';inp.placeholder=(roc()?'民國':'西元')+'，可空白';inp.value=inY(u[o[0]]);
+    inp.oninput=function(){if(!snapped){snapshot();snapped=true}u[o[0]]=fromInput(inp.value);save();draw(world,false)};o[1].appendChild(inp);
   });
   div('lab',sheet,'加這段婚姻的子女');
   var gr=div('grid',sheet);
@@ -1018,6 +1069,8 @@ $('menu').onclick=function(){
     mi('⤓ 存成檔案（備份／換電腦）',function(){closeModal();saveFile()});
     mi('⤒ 開啟檔案',function(){closeModal();openFile()});
     box.appendChild(document.createElement('hr'));
+    mi('⚙ 設定',function(){closeModal();settings()});
+    box.appendChild(document.createElement('hr'));
     mi('清空這張',function(){if(!C.people.length)return;snapshot();C.people=[];C.unions=[];C.notes=[];closeModal();closeSheet();commit()},'danger');
     div('small',box,'<p>資料存在這個瀏覽器裡。要換裝置或備份，用「存成檔案」，再到另一邊「開啟檔案」。</p>');
   },$('menu'));
@@ -1034,6 +1087,22 @@ function openFile(){
     catch(e){alert('這不是家系圖的檔案')}
   })};
   inp.click();
+}
+function settings(){
+  openModal('設定',function(box){
+    div('lab',box,'案主畫法');
+    var a=div('seg',box);
+    [['double','雙層框'],['fill','塗黑']].forEach(function(o){a.appendChild(btn(o[1],function(){S().selfStyle=o[0];save();render();if(P(selId))renderPerson(selId);settings()},(S().selfStyle||'double')===o[0]?'on':''))});
+    div('small',box,'<p>選「塗黑」時，其他人的「疾病／特殊」會改成塗一半，才分得出來。</p>');
+    div('lab',box,'年份顯示');
+    var e=div('seg',box);
+    [['ad','西元'],['roc','民國']].forEach(function(o){e.appendChild(btn(o[1],function(){S().era=o[0];save();render();if(P(selId))renderPerson(selId);settings()},(S().era||'ad')===o[0]?'on':''))});
+    div('small',box,'<p>民國會顯示成「民79年生」；輸入出生年時也用民國填。已填的年份會自動換算，不用重打。</p>');
+    div('lab',box,'婚姻線位置');
+    var m=div('seg',box);
+    [['below','畫在下方'],['mid','兩人中間']].forEach(function(o){m.appendChild(btn(o[1],function(){S().uline=o[0];save();render();settings()},(S().uline||'below')===o[0]?'on':''))});
+    div('small',box,'<p>「兩人中間」是在兩個符號正中間拉一條橫線；如果兩人中間隔著別人（例如多段婚姻），那條線還是會畫在下方，才不會穿過別人。</p>');
+  });
 }
 function legend(){
   openModal('符號說明',function(box){
