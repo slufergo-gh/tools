@@ -431,7 +431,7 @@ function showY(ad){var n=parseInt(ad,10);if(!n)return '';return roc()?'民'+(n-1
 function inY(ad){var n=parseInt(ad,10);if(!n)return '';return String(roc()?n-1911:n)} // value shown in an input
 function fromInput(v){var n=parseInt(v,10);if(!n)return '';return String(roc()?n+1911:n)}
 function age(p){
-  var b=parseInt(p.birth,10);if(!b)return '';
+  var b=parseInt(p.birth,10);if(!b)return p.age?String(p.age):''; // age typed directly (no birth year)
   var end=p.dead?parseInt(p.death,10):new Date().getFullYear();
   if(!end)return '';var a=end-b;return a>=0&&a<150?String(a):'';
 }
@@ -637,7 +637,8 @@ function draw(target,forExport){
     var tn=el('text',{y:ny,'text-anchor':'middle','font-size':15,fill:'#111','font-weight':600,stroke:'#fff','stroke-width':5,'paint-order':'stroke','stroke-linejoin':'round'},g);
     tn.textContent=p.name||'';
     var yr=years(p),ly=ny+(p.name?17:2);
-    if(yr){var ty=el('text',{y:ly,'text-anchor':'middle','font-size':12,fill:'#444',stroke:'#fff','stroke-width':4,'paint-order':'stroke','stroke-linejoin':'round'},g);ty.textContent=yr+(p.dead&&a?'（'+a+'歲）':'');ly+=16}
+    if(yr)yr+=(p.dead&&a?'（'+a+'歲）':'');else if(p.dead&&a)yr=a+'歲';
+    if(yr){var ty=el('text',{y:ly,'text-anchor':'middle','font-size':12,fill:'#444',stroke:'#fff','stroke-width':4,'paint-order':'stroke','stroke-linejoin':'round'},g);ty.textContent=yr;ly+=16}
     var nfs=p.nfs||12,nlh=Math.round(nfs*1.35);
     var nls=wrapNote(p.note,nfs);
     if(nls.length){ // note block: small font option, can be nudged around its person
@@ -939,6 +940,14 @@ function renderPerson(id){
   by.oninput=function(){touch();p.birth=fromInput(by.value);save();draw(world,false)};c1.appendChild(by);
   var dy=document.createElement('input');dy.type='number';dy.inputMode='numeric';dy.placeholder=p.dead?'不詳可空白':'在世免填';dy.value=inY(p.death);
   dy.oninput=function(){touch();p.death=fromInput(dy.value);if(p.death&&!p.dead){p.dead=true;render();}save();draw(world,false)};c2.appendChild(dy);
+  var two2=div('two',info),c3=div('',two2);div('',two2);
+  div('lab',c3,'或直接填年齡');
+  var ag=document.createElement('input');ag.type='number';ag.inputMode='numeric';
+  function agPh(){ag.placeholder=p.birth&&age(p)?'自動：'+age(p)+' 歲':'例：35'}
+  ag.value=p.birth?'':(p.age||'');agPh();
+  ag.oninput=function(){touch();var n=parseInt(ag.value,10);p.age=n>=0&&n<150?n:'';if(p.age!==''){p.birth='';by.value=''}agPh();save();draw(world,false)};c3.appendChild(ag);
+  by.addEventListener('input',function(){if(p.birth){delete p.age;ag.value=''}agPh()});
+  dy.addEventListener('input',agPh);
 
   var gr=div('grid',addBox);
   gr.appendChild(btn('＋ 父母',function(){addParents(p)}));
