@@ -511,6 +511,17 @@ function householdLoops(hm){
     var out=[l[0]];for(i=1;i<l.length;i++)if(i%3===0)out.push(l[i]);return out;
   });
 }
+function wrapNote(t,fs){ // long notes wrap instead of being cut off
+  var maxW=140/fs, out=[]; // ~140px wide; CJK = 1, latin = 0.55
+  (t||'').split('\n').forEach(function(line){
+    line=line.trim();if(!line)return;
+    var cur='',w=0;
+    for(var i=0;i<line.length;i++){var ch=line[i],cw=line.charCodeAt(i)>255?1:0.55;
+      if(w+cw>maxW&&cur){out.push(cur);cur='';w=0}cur+=ch;w+=cw}
+    if(cur)out.push(cur);
+  });
+  return out;
+}
 function hull(pts){
   pts.sort(function(a,b){return a[0]-b[0]||a[1]-b[1]});
   function cr(o,a,b){return (a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0])}
@@ -586,16 +597,6 @@ function draw(target,forExport){
       });
     }
   });
-  (C.notes||[]).forEach(function(n){
-    var g=el('g',{transform:'translate('+n.x+' '+n.y+')'},target);
-    if(!forExport)g.dataset.n=n.id;
-    var ls=(n.text||'（空白文字方塊）').split('\n'),fs=13,lh=18;
-    var w=Math.max.apply(null,ls.map(function(l){var c=0;for(var i=0;i<l.length;i++)c+=l.charCodeAt(i)>255?1:0.55;return c}))*fs+20,h=ls.length*lh+12;
-    n._w=w;n._h=h;
-    if(selN===n.id&&!forExport)el('rect',{x:-w/2-5,y:-h/2-5,width:w+10,height:h+10,rx:8,fill:'#a68d6c',opacity:.25},g);
-    el('rect',{x:-w/2,y:-h/2,width:w,height:h,rx:4,fill:'#fff',stroke:'#222','stroke-width':1.5},g);
-    ls.forEach(function(l,i){var t=el('text',{x:-w/2+10,y:-h/2+6+lh*(i+1)-4,'font-size':fs,fill:n.text?'#111':'#999'},g);t.textContent=l});
-  });
   C.people.forEach(function(p){
     var g=el('g',{transform:'translate('+p.x+' '+p.y+')'},target);
     if(!forExport)g.dataset.p=p.id;
@@ -622,14 +623,30 @@ function draw(target,forExport){
     var ny=R+(p.self&&!selfFill?5:0)+30;
     var tn=el('text',{y:ny,'text-anchor':'middle','font-size':15,fill:'#111','font-weight':600,stroke:'#fff','stroke-width':5,'paint-order':'stroke','stroke-linejoin':'round'},g);
     tn.textContent=p.name||'';
-    var yr=years(p),extra=[];
-    if(yr)extra.push(yr+(p.dead&&a?'（'+a+'歲）':''));
-    if(p.note)p.note.split('\n').forEach(function(s){if(s.trim())extra.push(s.trim())});
-    extra.forEach(function(s,i){
-      var te=el('text',{y:ny+(p.name?17:2)+i*16,'text-anchor':'middle','font-size':12,fill:'#444',stroke:'#fff','stroke-width':4,'paint-order':'stroke','stroke-linejoin':'round'},g);
-      te.textContent=s.length>14?s.slice(0,13)+'…':s;
-    });
+    var yr=years(p),ly=ny+(p.name?17:2);
+    if(yr){var ty=el('text',{y:ly,'text-anchor':'middle','font-size':12,fill:'#444',stroke:'#fff','stroke-width':4,'paint-order':'stroke','stroke-linejoin':'round'},g);ty.textContent=yr+(p.dead&&a?'（'+a+'歲）':'');ly+=16}
+    var nfs=p.nfs||12,nlh=Math.round(nfs*1.35);
+    var nls=wrapNote(p.note,nfs);
+    if(nls.length){ // note block: small font option, can be nudged around its person
+      var gn=el('g',{transform:'translate('+(p.ndx||0)+' '+(p.ndy||0)+')'},g);
+      if(!forExport){gn.dataset.pn=p.id;el('rect',{x:-60,y:ly-nfs-2,width:120,height:nls.length*nlh+4,fill:'transparent'},gn)}
+      nls.forEach(function(x,i){
+        var te=el('text',{y:ly+i*nlh,'text-anchor':'middle','font-size':nfs,fill:'#444',stroke:'#fff','stroke-width':4,'paint-order':'stroke','stroke-linejoin':'round'},gn);
+        te.textContent=x;
+      });
+    }
     if(!forExport)el('rect',{x:-R-8,y:-R-8,width:2*R+16,height:2*R+16,fill:'transparent'},g);
+  });
+  (C.notes||[]).forEach(function(n){
+    var g=el('g',{transform:'translate('+n.x+' '+n.y+')'},target);
+    if(!forExport)g.dataset.n=n.id;
+    var ls=(n.text||'（空白文字方塊）').split('\n'),fs=n.fs||13,lh=Math.round(fs*1.4);
+    var w=Math.max.apply(null,ls.map(function(l){var c=0;for(var i=0;i<l.length;i++)c+=l.charCodeAt(i)>255?1:0.55;return c}))*fs+20,h=ls.length*lh+12;
+    n._w=w;n._h=h;
+    if(selN===n.id&&!forExport)el('rect',{x:-w/2-5,y:-h/2-5,width:w+10,height:h+10,rx:8,fill:'#a68d6c',opacity:.25},g);
+    if(n.border)el('rect',{x:-w/2,y:-h/2,width:w,height:h,rx:4,fill:'#fff',stroke:'#222','stroke-width':1.5},g);
+    else if(!forExport)el('rect',{x:-w/2,y:-h/2,width:w,height:h,fill:'transparent'},g);
+    ls.forEach(function(l,i){var t=el('text',{x:-w/2+10,y:-h/2+6+lh*(i+1)-Math.round(fs*0.3),'font-size':fs,fill:n.text?'#111':'#999',stroke:'#fff','stroke-width':3,'paint-order':'stroke','stroke-linejoin':'round'},g);t.textContent=l});
   });
 }
 function render(){
@@ -649,8 +666,8 @@ function bbox(){
   if(!C.people.length&&!(C.notes||[]).length)return null;
   var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
   (C.notes||[]).forEach(function(n){var w=(n._w||120)/2+10,h=(n._h||30)/2+10;x0=Math.min(x0,n.x-w);x1=Math.max(x1,n.x+w);y0=Math.min(y0,n.y-h);y1=Math.max(y1,n.y+h)});
-  C.people.forEach(function(p){x0=Math.min(x0,p.x-R-40);x1=Math.max(x1,p.x+R+40);y0=Math.min(y0,p.y-R-30);
-    var lines=1+(years(p)?1:0)+(p.note?p.note.split('\n').length:0);y1=Math.max(y1,p.y+R+30+lines*16)});
+  C.people.forEach(function(p){var dx=Math.abs(p.ndx||0);x0=Math.min(x0,p.x-R-40-dx);x1=Math.max(x1,p.x+R+40+dx);y0=Math.min(y0,p.y-R-30);
+    var lines=1+(years(p)?1:0)+wrapNote(p.note,p.nfs||12).length;y1=Math.max(y1,p.y+R+30+lines*16+Math.max(0,p.ndy||0))});
   return {x:x0,y:y0,w:x1-x0,h:y1-y0};
 }
 function fit(){
@@ -682,10 +699,11 @@ svg.addEventListener('pointerdown',function(e){
     pinch={d:Math.hypot(a.x-b.x,a.y-b.y),cx:(a.x+b.x)/2,cy:(a.y+b.y)/2};return;
   }
   var t=e.target, pg=t.closest&&t.closest('[data-p]'), ug=t.dataset&&t.dataset.u;
-  var ng=t.closest&&t.closest('[data-n]');
+  var ng=t.closest&&t.closest('[data-n]'), png=t.closest&&t.closest('[data-pn]');
   drag={start:local(e),last:local(e),moved:false,p:pg?P(pg.dataset.p):null,u:ug||null,n:ng?N(ng.dataset.n):null};
   if(drag.p){drag.ox=drag.p.x;drag.oy=drag.p.y}
   if(drag.n){drag.ox=drag.n.x;drag.oy=drag.n.y}
+  if(png&&!homeMode){drag.pn=P(png.dataset.pn);drag.ox=drag.pn.ndx||0;drag.oy=drag.pn.ndy||0;drag.p=null}
 });
 svg.addEventListener('pointermove',function(e){
   if(!ptrs[e.pointerId])return;
@@ -699,13 +717,17 @@ svg.addEventListener('pointermove',function(e){
   if(!drag)return;
   var pt=local(e);
   if(!drag.moved&&Math.hypot(pt.x-drag.start.x,pt.y-drag.start.y)>7){
-    drag.moved=true;if(drag.p||drag.n)snapshot();
+    drag.moved=true;if(drag.p||drag.n||drag.pn)snapshot();
   }
   if(!drag.moved)return;
   if(drag.p){
     var dx=(pt.x-drag.start.x)/view.s,dy=(pt.y-drag.start.y)/view.s;
     drag.p.x=Math.round((drag.ox+dx)/8)*8;
     drag.p.y=Math.round((drag.oy+dy)/(ROW/2))*(ROW/2);
+    draw(world,false);
+  }else if(drag.pn){ // keep a note close to its person
+    var nx=drag.ox+(pt.x-drag.start.x)/view.s, nyy=drag.oy+(pt.y-drag.start.y)/view.s;
+    drag.pn.ndx=Math.round(Math.max(-90,Math.min(90,nx)));drag.pn.ndy=Math.round(Math.max(-40,Math.min(70,nyy)));
     draw(world,false);
   }else if(drag.n){
     drag.n.x=Math.round(drag.ox+(pt.x-drag.start.x)/view.s);drag.n.y=Math.round(drag.oy+(pt.y-drag.start.y)/view.s);
@@ -721,7 +743,8 @@ function up(e){
   if(pinch){if(Object.keys(ptrs).length<2)pinch=null;drag=null;return}
   if(!drag)return;
   if(homeMode&&!drag.moved&&!drag.n){if(drag.p){snapshot();drag.p.home=!drag.p.home;commit();modeText()}drag=null;return}
-  if(drag.moved){if(drag.p||drag.n)endPersonDrag()}
+  if(drag.moved){if(drag.p||drag.n||drag.pn)endPersonDrag()}
+  else if(drag.pn)select(drag.pn.id,true);
   else if(drag.n)selectNote(drag.n.id);
   else if(drag.p)select(drag.p.id,true);
   else if(drag.u)selectUnion(drag.u);
@@ -762,8 +785,10 @@ function select(id,open){
 function addNote(){
   snapshot();C.notes=C.notes||[];
   var W=svg.clientWidth,H=svg.clientHeight,c=toWorld({x:W/2,y:Math.min(H/2,H-140)});
+  var b=C.people.length?bbox():null; // put it beside the chart, not on top of someone
+  if(b){c={x:b.x+b.w+90,y:b.y+30}}
   var n={id:uid(),x:Math.round(c.x),y:Math.round(c.y),text:''};C.notes.push(n);
-  commit();selectNote(n.id,true);
+  commit();selectNote(n.id,true);ensureVisible(n.x,n.y);
 }
 function selectNote(id,focus){
   lastPanel=null;var n=N(id);if(!n)return;selN=id;selU=null;selId=null;draw(world,false);renderStrip();
@@ -773,11 +798,21 @@ function selectNote(id,focus){
   div('small',sheet,'<p>寫特殊狀況或補充說明，可以拖到圖上任何位置。</p>');
   var ta=document.createElement('textarea');ta.value=n.text;ta.placeholder='例：案主與母親關係緊張，目前由外婆照顧';ta.style.minHeight='110px';
   var sn=false;ta.oninput=function(){if(!sn){snapshot();sn=true}n.text=ta.value;save();draw(world,false)};sheet.appendChild(ta);
+  var bs=div('seg',sheet);bs.style.marginTop='10px';
+  bs.appendChild(btn('無外框',function(){snapshot();n.border=false;commit();selectNote(id)},!n.border?'on':''));
+  bs.appendChild(btn('加外框',function(){snapshot();n.border=true;commit();selectNote(id)},n.border?'on':''));
+  sizeSeg(sheet,n.fs,13,function(v){snapshot();n.fs=v;commit();selectNote(id)});
   var g=div('grid',sheet);g.style.marginTop='12px';
   g.appendChild(btn('刪除這個文字方塊',function(){snapshot();C.notes=C.notes.filter(function(x){return x.id!==id});selN=null;commit();closeSheet();hint('已刪除，可按復原')},'danger'));
   if(focus)setTimeout(function(){ta.focus()},50);
 }
 $('addtxt').onclick=addNote;
+function sizeSeg(parent,cur,def,onpick){
+  var row=div('seg',parent);row.style.marginTop='8px';
+  [[def,'字：標準'],[def-2,'小'],[def-4,'更小']].forEach(function(o){
+    row.appendChild(btn(o[1],function(){onpick(o[0])},(cur||def)===o[0]?'on':''));
+  });
+}
 var homeMode=false;
 function startHome(){
   if(!C.people.length)return;
@@ -925,6 +960,9 @@ function renderPerson(id){
   div('lab',nb,'備註（顯示在名字下面，例如：職業、疾病）');
   var nt=document.createElement('textarea');nt.value=p.note;nt.placeholder='一行一項';
   nt.oninput=function(){touch();p.note=nt.value;save();draw(world,false)};nb.appendChild(nt);
+  sizeSeg(nb,p.nfs,12,function(v){snapshot();p.nfs=v;commit();select(id)});
+  div('small',nb,'<p style="margin:6px 0 0">備註可以在圖上直接拖動，在這個人附近調整位置。'+((p.ndx||p.ndy)?'':'')+'</p>');
+  if(p.ndx||p.ndy)nb.appendChild(btn('備註放回原位',function(){snapshot();p.ndx=0;p.ndy=0;commit();select(id)}));
   var dl=div('delbox',sheet);
   dl.appendChild(btn('刪除這個人',function(){delPerson(p)},'danger'));
   show();if(same)sheet.scrollTop=keep;else{sheet.scrollTop=0;ensureVisible(p.x,p.y)}
