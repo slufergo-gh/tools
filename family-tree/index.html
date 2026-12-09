@@ -103,6 +103,11 @@ textarea{min-height:60px;resize:vertical}
 .pane.add button.on{background:#e3d2b3;border-color:#a68d6c;color:#5c4526}
 .pane.info button.on{background:#d4b48c;border-color:#8c6238;color:#4a2f16}
 .pane input,.pane textarea{background:#fff;border-color:rgba(120,100,70,.2)}
+.notebox{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 10px 12px}
+.notebox .lab{margin-top:0}
+.notebox textarea{background:#fff}
+.delbox{margin-top:18px;padding-top:12px;border-top:1px dashed var(--line);text-align:center}
+.delbox button{width:100%;background:transparent;border-color:#e5c4c0}
 .head .x{padding:8px 12px;font-size:14px;color:var(--fg)}
 .small{font-size:13px;color:var(--muted);line-height:1.6}
 </style>
@@ -851,7 +856,7 @@ function renderPerson(id){
   nm.oninput=function(){touch();p.name=nm.value.trim();hb.textContent=name(p);save();renderStrip();draw(world,false)};
   sheet.appendChild(nm);
   var tabs=div('tabs',sheet),addBox=div('pane add',sheet),info=div('pane info',sheet);
-  [['add','加家人'],['info','標記與備註']].forEach(function(o){
+  [['add','加家人'],['info','標記']].forEach(function(o){
     var b=btn(o[1],function(){personTab=o[0];show()});b.dataset.t=o[0];tabs.appendChild(b);
   });
   function show(){
@@ -894,9 +899,6 @@ function renderPerson(id){
   by.oninput=function(){touch();p.birth=by.value.trim();save();draw(world,false)};c1.appendChild(by);
   var dy=document.createElement('input');dy.type='number';dy.inputMode='numeric';dy.placeholder=p.dead?'不詳可空白':'在世免填';dy.value=p.death;
   dy.oninput=function(){touch();p.death=dy.value.trim();if(p.death&&!p.dead){p.dead=true;render();}save();draw(world,false)};c2.appendChild(dy);
-  div('lab',info,'備註（會顯示在名字下面，例如：職業、疾病、同住）');
-  var nt=document.createElement('textarea');nt.value=p.note;nt.placeholder='一行一項';
-  nt.oninput=function(){touch();p.note=nt.value;save();draw(world,false)};info.appendChild(nt);
 
   var gr=div('grid',addBox);
   gr.appendChild(btn('＋ 父母',function(){addParents(p)}));
@@ -919,7 +921,11 @@ function renderPerson(id){
     var ul=div('chk',addBox);
     us.forEach(function(u){var o=P(partner(u,p.id));ul.appendChild(btn((o?'和 '+name(o):'單親')+'：'+TYPES[u.type]+' ›',function(){selectUnion(u.id)}))});
   }
-  var dl=div('',info);dl.style.marginTop='16px';
+  var nb=div('notebox',sheet);
+  div('lab',nb,'備註（顯示在名字下面，例如：職業、疾病）');
+  var nt=document.createElement('textarea');nt.value=p.note;nt.placeholder='一行一項';
+  nt.oninput=function(){touch();p.note=nt.value;save();draw(world,false)};nb.appendChild(nt);
+  var dl=div('delbox',sheet);
   dl.appendChild(btn('刪除這個人',function(){delPerson(p)},'danger'));
   show();if(same)sheet.scrollTop=keep;else{sheet.scrollTop=0;ensureVisible(p.x,p.y)}
 }
