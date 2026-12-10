@@ -1,0 +1,1162 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>家系圖</title>
+<style>
+:root{--bg:#f4efe7;--panel:#fffaf3;--line:#e3d9cb;--fg:#4a443c;--muted:#958b7e;--accent:#a68d6c;--blue:#f3ecdf;--blueB:#cdbb9a;--peach:#ead9c3;--peachB:#a97c4f;color-scheme:light}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--fg);
+  font-family:-apple-system,"PingFang TC","Noto Sans TC",system-ui,sans-serif}
+button,input,textarea,select{font:inherit;color:var(--fg)}
+button{background:var(--panel);border:1px solid var(--line);border-radius:12px;cursor:pointer;padding:8px 12px}
+button:active{border-color:var(--accent)}
+button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+button.on{border-color:var(--accent);background:#eadfcb;color:#6b5434}
+button.danger{color:#c0605a}
+#top{position:fixed;left:0;right:0;top:0;z-index:5;display:flex;gap:6px;align-items:center;
+  padding:8px 10px;
+  background:var(--bg);border-bottom:1px solid var(--line)}
+#title{flex:1;min-width:0;font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:none;border:0;text-align:center;padding:6px 4px;position:absolute;left:50%;transform:translateX(-50%);max-width:34vw}
+#help{margin-left:auto}
+#top button{padding:7px 10px;font-size:14px;white-space:nowrap}
+@media (max-width:480px){#top{gap:4px}#top button{padding:7px 8px}#top .wide{display:none}#title{font-size:15px;position:static;transform:none;max-width:none;flex:1}}
+#stage{position:fixed;left:0;right:0;bottom:0;top:53px;background:#fff;touch-action:none;overflow:hidden;background:#fffdf9}
+#svg{width:100%;height:100%;display:block;user-select:none;-webkit-user-select:none}
+#empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#555;pointer-events:none}
+#empty button{pointer-events:auto;font-size:18px;padding:14px 24px;color:#fff}
+#empty p{margin:0;font-size:14px;color:#888;text-align:center;line-height:1.6}
+#addtxt{position:absolute;left:12px;bottom:14px;padding:10px 14px;font-size:15px;background:#fffaf3;color:#5a5248;border-color:#e3d9cb;box-shadow:0 1px 4px rgba(90,70,40,.12)}
+#zoom{position:absolute;right:12px;bottom:14px;display:flex;flex-direction:column;gap:8px}
+#zoom button{width:44px;height:44px;padding:0;font-size:20px;background:#fffaf3;color:#5a5248;border-color:#e3d9cb;box-shadow:0 1px 4px rgba(90,70,40,.12)}
+#mode{position:absolute;left:8px;right:8px;top:8px;z-index:3;background:#f1e8d8;color:#6b5434;border:1px solid var(--blueB);border-radius:14px;
+  padding:8px 10px;display:flex;align-items:center;gap:8px;font-size:14px;box-shadow:0 2px 10px rgba(90,70,40,.12)}
+#mode span{flex:1;min-width:0;line-height:1.4}
+#mode button{padding:7px 12px;font-size:14px;white-space:nowrap}
+#hint{position:absolute;left:50%;transform:translateX(-50%);bottom:16px;background:rgba(74,68,60,.85);color:#fff;
+  font-size:14px;padding:8px 14px;border-radius:20px;pointer-events:none;opacity:0;transition:opacity .3s;white-space:nowrap}
+#hint.show{opacity:1}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:8;background:var(--bg);border-top:1px solid var(--line);border-radius:18px 18px 0 0;
+  max-height:55vh;overflow:auto;padding:14px 14px 16px 14px;
+  box-shadow:0 -6px 24px rgba(90,70,40,.15);max-width:620px;margin:0 auto}
+.sheet .head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.sheet .head b{flex:1;font-size:18px}
+.lab{font-size:13px;color:var(--muted);margin:12px 0 6px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1;min-width:64px;padding:10px 6px}
+input[type=text],input[type=number],textarea{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px}
+textarea{min-height:60px;resize:vertical}
+.two{display:flex;gap:8px}
+.two>*{flex:1;min-width:0}
+.chk{display:flex;gap:6px;flex-wrap:wrap}
+.chk button{padding:9px 12px;font-size:15px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid button{padding:12px 6px;font-size:15px}
+.modal{position:fixed;inset:0;z-index:9;background:rgba(74,68,60,.35);display:flex;align-items:flex-end;justify-content:center}
+.modal .sheet{position:relative;box-shadow:none;width:100%}
+.modal.drop{background:transparent;display:block;top:53px}
+.modal.drop .sheet{position:fixed;bottom:auto;width:min(330px,calc(100vw - 16px));max-height:calc(100vh - 80px);border:1px solid var(--line);border-radius:14px;
+  padding:10px 12px 12px;box-shadow:0 8px 28px rgba(90,70,40,.22);margin:0}
+.modal.drop .dhead{font-size:12px;color:var(--muted);margin:2px 2px 6px;letter-spacing:.05em}
+.modal.drop .mi{display:block;width:100%;text-align:left;padding:11px 12px;margin:0 0 4px;border-radius:10px;font-size:15px;border:0;background:transparent}
+.modal.drop .mi:hover,.modal.drop .mi:active{background:var(--blue)}
+.modal.drop hr{border:0;border-top:1px solid var(--line);margin:6px 0}
+#strip{position:fixed;left:0;bottom:0;top:53px;width:66px;z-index:6;
+  background:var(--bg);border-right:1px solid var(--line);overflow-y:auto;padding:6px 5px 10px 5px;
+  display:flex;flex-direction:column;gap:5px}
+#strip .who{font-size:11px;color:var(--muted);text-align:center;line-height:1.3;padding:2px 0 4px;word-break:break-all}
+#strip .who b{display:block;color:#8a6e48;font-size:13px}
+#strip button{padding:7px 2px;font-size:13px;line-height:1.25;border-radius:10px}
+#strip button.ic{font-size:12px}
+#strip hr{border:0;border-top:1px solid var(--line);margin:3px 0;width:100%}
+#strip button:disabled{opacity:.35}
+#stage{left:66px}
+#psheet{left:66px;border-left:1px solid var(--line);border-radius:18px 0 0 0;padding-left:12px}
+#addtxt{display:none}
+@media (min-width:760px){
+  #strip{display:none}
+  #addtxt{display:block}
+  #psheet{display:block!important;left:0;right:auto;top:53px;width:320px;max-height:none;margin:0;
+    border-radius:0;border-top:0;border-right:1px solid var(--line);box-shadow:none;padding-left:14px}
+  #stage{left:320px}
+}
+.list .it{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.list .it .n{flex:1;min-width:0;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list .it.cur .n{color:#8a6e48;font-weight:600}
+.legend svg{background:#fff;border-radius:10px;width:100%;height:auto}
+.tabs{display:flex;gap:6px;margin:14px 0 0;padding:0 2px}
+.tabs button{flex:1;border:1px solid var(--line);border-bottom:0;border-radius:12px 12px 0 0;padding:10px 4px;font-size:15px;background:#ece5da;color:var(--muted)}
+.tabs button[data-t=add].on{background:var(--blue);border-color:var(--blueB);color:#6b5434;font-weight:600}
+.tabs button[data-t=info].on{background:var(--peach);border-color:var(--peachB);color:#5e3f22;font-weight:600}
+.pane{border:1px solid;border-radius:0 0 14px 14px;padding:12px 10px 14px;margin-bottom:6px}
+.pane.add{background:var(--blue);border-color:var(--blueB)}
+.pane.info{background:var(--peach);border-color:var(--peachB)}
+.pane .lab:first-child{margin-top:0}
+.pane button{background:rgba(255,255,255,.75);border-color:rgba(120,100,70,.18)}
+.pane.add button.on{background:#e3d2b3;border-color:#a68d6c;color:#5c4526}
+.pane.info button.on{background:#d4b48c;border-color:#8c6238;color:#4a2f16}
+.pane input,.pane textarea{background:#fff;border-color:rgba(120,100,70,.2)}
+.notebox{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 10px 12px}
+.notebox .lab{margin-top:0}
+.notebox textarea{background:#fff}
+.delbox{margin-top:18px;padding-top:12px;border-top:1px dashed var(--line);text-align:center}
+.delbox button{width:100%;background:transparent;border-color:#e5c4c0}
+.head .x{padding:8px 12px;font-size:14px;color:var(--fg)}
+.small{font-size:13px;color:var(--muted);line-height:1.6}
+</style>
+</head>
+<body>
+<div id="top">
+  <button id="menu" type="button">☰</button>
+  <button id="undo" type="button">↶ 復原</button>
+  <button id="tidy" type="button">整理</button>
+  <button id="out" type="button">輸出</button>
+  <button id="title" type="button">家系圖</button>
+  <button id="help" type="button" title="符號說明">？<span class="wide">說明</span></button>
+</div>
+<div id="stage">
+  <svg id="svg" xmlns="http://www.w3.org/2000/svg"><g id="world"></g></svg>
+  <div id="empty"><button class="pri" id="start" type="button">＋ 新增案主</button><p>從案主開始，點人物就能加父母、配偶、子女、兄弟姊妹<br>拖動人物可移動，雙指縮放、拖空白處移動畫面</p></div>
+  <button id="addtxt" type="button">＋ 文字方塊</button>
+  <div id="zoom"><button id="zin" type="button">＋</button><button id="zout" type="button">－</button><button id="zfit" type="button" title="全部顯示">⤢</button></div>
+  <div id="hint"></div>
+  <div id="mode" hidden><span id="modetxt"></span><button id="modeclr" type="button">清除</button><button id="modeok" class="pri" type="button">完成</button></div>
+</div>
+<div id="strip"></div>
+<div class="sheet" id="psheet" hidden></div>
+<div id="modal" class="modal" hidden><div class="sheet" id="msheet"></div></div>
+
+<script>
+(function(){
+'use strict';
+var R=22, SLOT=96, ROW=190, NS='http://www.w3.org/2000/svg';
+var SK='genogram-settings';
+var $=function(id){return document.getElementById(id)};
+var svg=$('svg'), world=$('world');
+
+/* ---------- storage: the chart belongs to the case in the parent page ---------- */
+function newChart(t){return {id:uid(),title:t,people:[],unions:[],notes:[]}}
+function uid(){return Math.random().toString(36).slice(2,9)}
+var store={settings:{}};
+try{store.settings=JSON.parse(localStorage.getItem(SK)||'{}')||{}}catch(e){}
+var C=newChart('家系圖');
+var undoStack=[];
+function snapshot(){undoStack.push(JSON.stringify(C));if(undoStack.length>60)undoStack.shift()}
+function save(){
+  try{localStorage.setItem(SK,JSON.stringify(store.settings||{}))}catch(e){}
+  try{parent.postMessage({type:'genogram-save',chart:JSON.parse(JSON.stringify(C))},'*')}catch(e){}
+}
+function commit(){save();render()}
+$('undo').onclick=function(){
+  if(!undoStack.length){hint('沒有可以復原的了');return}
+  var d=JSON.parse(undoStack.pop());C.people=d.people;C.unions=d.unions;C.title=d.title;C.notes=d.notes||[];C.selfStyle=d.selfStyle;
+  deselect();commit();
+};
+
+/* ---------- model helpers ---------- */
+function P(id){for(var i=0;i<C.people.length;i++)if(C.people[i].id===id)return C.people[i];return null}
+function N(id){var a=C.notes||[];for(var i=0;i<a.length;i++)if(a[i].id===id)return a[i];return null}
+function U(id){for(var i=0;i<C.unions.length;i++)if(C.unions[i].id===id)return C.unions[i];return null}
+function unionsOf(id){return C.unions.filter(function(u){return u.a===id||u.b===id})}
+function kids(uId){return C.people.filter(function(p){return p.pu===uId}).sort(function(a,b){return a.x-b.x})}
+function partner(u,id){return u.a===id?u.b:u.a}
+function anchorOf(u){
+  var a=P(u.a),b=P(u.b);if(!a||!b)return null;
+  var l=a.x<b.x?a:b,r=a.x<b.x?b:a;
+  var mid=C.people.filter(function(q){return q!==l&&q!==r&&Math.abs(q.y-l.y)<ROW/2&&q.x>l.x&&q.x<r.x});
+  if(!mid.length)return null;
+  var nl=unionsOf(l.id).length,nr=unionsOf(r.id).length;if(nl===nr)return null;
+  var an=nl<nr?l:r,dir=nl<nr?1:-1;
+  var nb=mid.reduce(function(best,q){return !best||Math.abs(q.x-an.x)<Math.abs(best.x-an.x)?q:best},null);
+  return {p:an,dir:dir,nb:nb};
+}
+function dropX(u){
+  var a=P(u.a),b=P(u.b);if(!a||!b)return (a||b).x;
+  var an=anchorOf(u);return an?(an.p.x+an.nb.x)/2:(a.x+b.x)/2;
+}
+function spouseSide(p){
+  var s=0;unionsOf(p.id).forEach(function(u){var o=P(partner(u,p.id));if(o)s+=o.x<p.x?-1:1});return s<0?-1:s>0?1:0;
+}
+function sibOrder(uId){
+  return kids(uId).map(function(k,i){var sd=spouseSide(k);return {k:k,key:sd===0?i:sd<0?-1000+i:1000+i}})
+    .sort(function(a,b){return a.key-b.key}).map(function(o){return o.k});
+}
+function makePerson(o){
+  var p={id:uid(),name:'',sex:'u',birth:'',death:'',dead:false,self:false,home:false,ill:false,note:'',pu:null,adopted:false,x:0,y:0};
+  for(var k in o)p[k]=o[k];C.people.push(p);return p;
+}
+function occupied(x,y,skip){
+  return C.people.some(function(p){return p.id!==skip&&Math.abs(p.y-y)<ROW/2&&Math.abs(p.x-x)<SLOT*0.8});
+}
+function freeX(x,y,dir){
+  dir=dir||1;var step=0;
+  while(occupied(x,y)&&step<200){step++;x+=dir*SLOT/2}
+  return x;
+}
+function freePair(cx,y,pref){
+  for(var k=0;k<200;k++){
+    var ds=k===0?[0]:[pref*k*SLOT/2,-pref*k*SLOT/2];
+    for(var i=0;i<ds.length;i++){var x=cx-SLOT/2+ds[i];if(!occupied(x,y)&&!occupied(x+SLOT,y))return x}
+  }
+  return cx;
+}
+function name(p){return p.name||(p.sex==='m'?'男':p.sex==='f'?'女':'未命名')}
+
+/* ---------- actions ---------- */
+function addSelf(){
+  snapshot();
+  var p=makePerson({self:true,sex:'m',name:'案主'});
+  commit();fit();select(p.id,true);
+}
+function addParents(p){
+  snapshot();
+  var u=p.pu&&U(p.pu);
+  if(u){
+    if(!u.a||!u.b){
+      var ex=P(u.a||u.b);
+      var np=makePerson({sex:ex&&ex.sex==='m'?'f':'m',y:ex?ex.y:p.y-ROW,x:0});
+      np.x=freeX(ex?ex.x+SLOT:p.x,np.y,1);
+      if(!u.a)u.a=np.id;else u.b=np.id;
+      commit();select(np.id);hint('已補上另一位家長');return;
+    }
+    closeSheet();hint('已經有父母了');undoStack.pop();return;
+  }
+  var y=p.y-ROW;
+  var fx=freePair(p.x,y,spouseSide(p)>0?-1:1), f=makePerson({sex:'m',name:'',x:fx,y:y});
+  var m=makePerson({sex:'f',name:'',x:fx+SLOT,y:y});
+  var nu={id:uid(),a:f.id,b:m.id,type:'married'};C.unions.push(nu);p.pu=nu.id;
+  commit();select(p.id);ensureVisible(f.x+SLOT/2,f.y);hint('已加父母');
+}
+function addSpouse(p){
+  snapshot();
+  var us=unionsOf(p.id),half=us.filter(function(u){return !u.a||!u.b})[0];
+  var L=[],Rt=[],first=null;us.forEach(function(u){var o=P(partner(u,p.id));if(o){(o.x<p.x?L:Rt).push(o.x);if(!first)first=o}});
+  var goLeft=first?first.x>p.x:false, x;
+  if(goLeft)x=freeX((L.length?Math.min.apply(null,L):p.x)-SLOT,p.y,-1);
+  else x=freeX((Rt.length?Math.max.apply(null,Rt):p.x)+SLOT,p.y,1);
+  var s=makePerson({sex:p.sex==='m'?'f':p.sex==='f'?'m':'u',x:x,y:p.y});
+  if(half){if(!half.a)half.a=s.id;else half.b=s.id}
+  else C.unions.push({id:uid(),a:p.id,b:s.id,type:'married'});
+  commit();select(s.id);hint(us.length?'已加第 '+(us.filter(function(u){return u.a&&u.b}).length+1)+'段婚姻':'已加配偶');
+}
+function addChild(p,uId,sex){
+  snapshot();
+  var u=uId&&U(uId);
+  if(!u){u={id:uid(),a:p.id,b:null,type:'married'};C.unions.push(u)}
+  var ks=kids(u.id), y=p.y+ROW, x;
+  var mx=dropX(u);
+  x=ks.length?freeX(ks[ks.length-1].x+SLOT,y,1):freeX(mx,y,1);
+  var c=makePerson({sex:sex||'u',x:x,y:y,pu:u.id});
+  commit();select(c.id);hint('已加子女');
+}
+function moveSide(p,dir){
+  var row=C.people.filter(function(q){return q!==p&&Math.abs(q.y-p.y)<ROW/2&&(dir<0?q.x<p.x:q.x>p.x)});
+  var sib=p.pu?row.filter(function(q){return q.pu===p.pu}):[];
+  var pool=sib.length?sib:row;
+  if(!pool.length){hint(dir<0?'已經在最左邊':'已經在最右邊');return}
+  var nb=pool.reduce(function(b,q){return !b||Math.abs(q.x-p.x)<Math.abs(b.x-p.x)?q:b},null);
+  snapshot();var t=p.x;p.x=nb.x;nb.x=t;
+  commit();select(p.id);hint('已和「'+name(nb)+'」對調');
+}
+function addTwin(p){
+  addSibling(p,p.sex,true);
+}
+function addSibling(p,sex,twin){
+  if(!p.pu){
+    snapshot();
+    var y=p.y-ROW, fx=freePair(p.x,y,spouseSide(p)>0?-1:1), f=makePerson({sex:'m',x:fx,y:y});
+    var m=makePerson({sex:'f',x:fx+SLOT,y:y});
+    var nu={id:uid(),a:f.id,b:m.id,type:'married'};C.unions.push(nu);p.pu=nu.id;
+    undoStack.pop();
+    undoStack.push(JSON.stringify(stripLast(nu,f,m,p)));
+  }else snapshot();
+  var u=U(p.pu), ks=kids(u.id), left=spouseSide(p)>0, s;
+  if(twin){
+    if(!p.twin)p.twin=uid();
+    var grp=ks.filter(function(k){return k.twin===p.twin}), edge=grp.reduce(function(m,k){return Math.max(m,k.x)},p.x);
+    C.people.forEach(function(q){if(Math.abs(q.y-p.y)<ROW/2&&q.x>edge)q.x+=SLOT});
+    s=makePerson({sex:sex||'u',y:p.y,x:edge+SLOT,pu:u.id,twin:p.twin,ident:!!p.ident});
+    commit();select(s.id);hint(grp.length>=2?'已加多胞胎':'已加雙胞胎');return;
+  }
+  s=makePerson({sex:sex||'u',y:p.y,x:left?freeX(ks[0].x-SLOT,p.y,-1):freeX(ks[ks.length-1].x+SLOT,p.y,1),pu:u.id});
+  commit();select(s.id);hint('已加兄弟姊妹');
+}
+function stripLast(nu,f,m,p){
+  var d=JSON.parse(JSON.stringify(C));
+  d.unions=d.unions.filter(function(u){return u.id!==nu.id});
+  d.people=d.people.filter(function(q){return q.id!==f.id&&q.id!==m.id});
+  d.people.forEach(function(q){if(q.id===p.id)q.pu=null});
+  return d;
+}
+function delPerson(p){
+  snapshot();
+  C.people=C.people.filter(function(q){return q.id!==p.id});
+  C.unions.forEach(function(u){if(u.a===p.id)u.a=null;if(u.b===p.id)u.b=null});
+  C.unions=C.unions.filter(function(u){
+    var has=C.people.some(function(q){return q.pu===u.id});
+    if(!u.a&&!u.b){C.people.forEach(function(q){if(q.pu===u.id)q.pu=null});return false}
+    if((!u.a||!u.b)&&!has)return false;
+    return true;
+  });
+  selId=null;closeSheet();commit();hint('已刪除，可按復原');
+}
+
+/* ---------- auto layout ---------- */
+function tidy(){
+  if(!C.people.length)return;
+  snapshot();
+  var gen={},q=[],seen={};
+  C.people.slice().sort(function(a,b){return a.y-b.y}).forEach(function(start){
+    if(seen[start.id])return;
+    gen[start.id]=Math.round(start.y/ROW);seen[start.id]=1;q.push(start.id);
+    while(q.length){
+      var id=q.shift(),g=gen[id],p=P(id);
+      function visit(o,ng){if(o&&!seen[o]){seen[o]=1;gen[o]=ng;q.push(o)}}
+      unionsOf(id).forEach(function(u){visit(partner(u,id),g);kids(u.id).forEach(function(k){visit(k.id,g+1)})});
+      if(p.pu){var u=U(p.pu);if(u){visit(u.a,g-1);visit(u.b,g-1);kids(u.id).forEach(function(k){visit(k.id,g)})}}
+    }
+  });
+  C.people.forEach(function(p){p.y=gen[p.id]*ROW});
+  var rows={};
+  C.people.forEach(function(p){(rows[gen[p.id]]=rows[gen[p.id]]||[]).push(p)});
+  var keys=Object.keys(rows).map(Number).sort(function(a,b){return a-b});
+  var blocks={};
+  keys.forEach(function(g){
+    var ps=rows[g].slice().sort(function(a,b){return a.x-b.x}),done={},bl=[];
+    ps.forEach(function(p){
+      if(done[p.id])return;
+      var comp=[],st=[p.id];done[p.id]=1;
+      while(st.length){var id=st.pop();comp.push(P(id));unionsOf(id).forEach(function(u){var o=partner(u,id);if(o&&!done[o]&&gen[o]===g){done[o]=1;st.push(o)}})}
+      comp.sort(function(a,b){return a.x-b.x});
+      bl.push({m:comp,cx:comp.reduce(function(s,c){return s+c.x},0)/comp.length});
+    });
+    bl.sort(function(a,b){return a.cx-b.cx});
+    blocks[g]=bl;
+  });
+  function kidW(k){var n=1;unionsOf(k.id).forEach(function(u){var o=P(partner(u,k.id));if(o&&gen[o.id]===gen[k.id])n++});return n}
+  keys.forEach(function(g){blocks[g].forEach(function(bl){
+    var m=bl.m,gaps=[];
+    for(var i=0;i<m.length-1;i++){
+      var need=0;
+      C.unions.forEach(function(u){
+        var ks=kids(u.id);if(!ks.length)return;
+        var ia=m.indexOf(P(u.a)),ib=m.indexOf(P(u.b));if(ia<0||ib<0)return;
+        var lo=Math.min(ia,ib),hi=Math.max(ia,ib),hit=false;
+        if(hi-lo===1)hit=lo===i;
+        else{var nlo=unionsOf(m[lo].id).length,nhi=unionsOf(m[hi].id).length;
+          if(nlo<nhi)hit=i===lo;else if(nhi<nlo)hit=i===hi-1;else hit=i===Math.floor((lo+hi-1)/2)}
+        if(hit)ks.forEach(function(k){need+=kidW(k)});
+      });
+      gaps.push(Math.max(SLOT,(need-1)*SLOT*0.85));
+    }
+    var w=gaps.reduce(function(s,v){return s+v},0),acc=-w/2;bl.w=w;bl.off=[acc];
+    gaps.forEach(function(gp){acc+=gp;bl.off.push(acc)});
+  })});
+  function place(bl){bl.m.forEach(function(p,i){p.x=bl.cx+bl.off[i]})}
+  function resolve(g){
+    var bl=blocks[g];
+    bl.sort(function(a,b){return a.cx-b.cx});
+    var orig=bl.map(function(b){return b.cx});
+    for(var i=1;i<bl.length;i++){
+      var minGap=(bl[i-1].w+bl[i].w)/2+SLOT*1.25;
+      if(bl[i].cx-bl[i-1].cx<minGap)bl[i].cx=bl[i-1].cx+minGap;
+    }
+    var shift=0;bl.forEach(function(b,i){shift+=b.cx-orig[i]});shift/=bl.length||1;
+    for(var j=0;j<bl.length;j++)bl[j].cx-=shift;
+    for(i=1;i<bl.length;i++){
+      var mg=(bl[i-1].w+bl[i].w)/2+SLOT*1.25;
+      if(bl[i].cx-bl[i-1].cx<mg)bl[i].cx=bl[i-1].cx+mg;
+    }
+    bl.forEach(place);
+  }
+  var unionMid=dropX;
+  keys.forEach(resolve);
+  for(var it=0;it<8;it++){
+    keys.forEach(function(g){
+      blocks[g].forEach(function(bl){
+        var want=[];bl.m.forEach(function(p,i){
+          if(p.pu&&U(p.pu)){
+            var u=U(p.pu),ks=sibOrder(u.id),idx=ks.indexOf(p);
+            var off=(idx-(ks.length-1)/2)*SLOT;
+            want.push(unionMid(u)+off-bl.off[i]);
+          }
+        });
+        if(want.length){var w=want.reduce(function(s,v){return s+v},0)/want.length;bl.cx=it===0?w:(bl.cx+w)/2}
+      });
+      resolve(g);
+    });
+    keys.slice().reverse().forEach(function(g){
+      blocks[g].forEach(function(bl){
+        var want=[];
+        bl.m.forEach(function(p){unionsOf(p.id).forEach(function(u){
+          var ks=kids(u.id);if(!ks.length)return;
+          var c=(ks[0].x+ks[ks.length-1].x)/2;
+          want.push(bl.cx+(c-unionMid(u)));
+        })});
+        if(want.length)bl.cx=(bl.cx+want.reduce(function(s,v){return s+v},0)/want.length)/2;
+      });
+      resolve(g);
+    });
+  }
+  C.people.forEach(function(p){p.x=Math.round(p.x)});
+  commit();fit();hint('已整理排列');
+}
+$('tidy').onclick=tidy;
+
+/* ---------- drawing ---------- */
+function el(tag,attrs,parent){var e=document.createElementNS(NS,tag);for(var k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e}
+function S(){store.settings=store.settings||{};return store.settings}
+function selfStyle(){return S().selfStyle||C.selfStyle||'double'}
+function roc(){return S().era==='roc'}
+function showY(ad){var n=parseInt(ad,10);if(!n)return '';return roc()?'民'+(n-1911):String(n)}
+function inY(ad){var n=parseInt(ad,10);if(!n)return '';return String(roc()?n-1911:n)}
+function fromInput(v){var n=parseInt(v,10);if(!n)return '';return String(roc()?n+1911:n)}
+function age(p){
+  var b=parseInt(p.birth,10);if(!b)return p.age?String(p.age):'';
+  var end=p.dead?parseInt(p.death,10):new Date().getFullYear();
+  if(!end)return '';var a=end-b;return a>=0&&a<150?String(a):'';
+}
+function years(p){
+  if(p.birth&&p.dead&&p.death)return showY(p.birth)+'–'+showY(p.death);
+  if(p.birth)return showY(p.birth)+'年生';
+  if(p.dead&&p.death)return showY(p.death)+'年歿';
+  return '';
+}
+function unionYears(u){
+  var t=[];if(u.start)t.push((u.type==='cohab'?'同居 ':'結 ')+showY(u.start));
+  if(u.end)t.push((u.type==='separated'?'分 ':u.type==='divorced'?'離 ':'止 ')+showY(u.end));
+  return t.join(' / ');
+}
+function colour(items){
+  var out={},used={};
+  items.sort(function(a,b){return (a.x1-a.x0)-(b.x1-b.x0)});
+  items.forEach(function(it){
+    var rows=used[it.row]=used[it.row]||[];
+    for(var k=0;;k++){
+      var lvl=rows[k]=rows[k]||[];
+      if(!lvl.some(function(o){return it.x0<o[1]+14&&o[0]<it.x1+14})){lvl.push([it.x0,it.x1]);out[it.id]=k;break}
+    }
+  });
+  return out;
+}
+function levels(){
+  var ui=[],ki=[];
+  C.unions.forEach(function(u){
+    var a=P(u.a),b=P(u.b);if(!a&&!b)return;
+    var mx;
+    if(a&&b){ui.push({id:u.id,row:Math.max(a.y,b.y),x0:Math.min(a.x,b.x),x1:Math.max(a.x,b.x)})}mx=dropX(u);
+    var ks=kids(u.id);if(!ks.length)return;
+    var xs=ks.map(function(k){return k.x}).concat([mx]);
+    ki.push({id:u.id,row:Math.min.apply(null,ks.map(function(k){return k.y})),x0:Math.min.apply(null,xs),x1:Math.max.apply(null,xs)});
+  });
+  return {u:colour(ui),k:colour(ki)};
+}
+function householdLoops(hm){
+  var others=C.people.filter(function(p){return !p.home});
+  function segD(px,py,ax,ay,bx,by){var dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/l)):0;return Math.hypot(px-ax-t*dx,py-ay-t*dy)}
+  var CY=16, bridges=[];
+  for(var i=0;i<hm.length;i++)for(var j=i+1;j<hm.length;j++){
+    var a=hm[i],b=hm[j],same=Math.abs(a.y-b.y)<ROW/2;
+    if(same?Math.abs(a.x-b.x)>2.2*SLOT:(Math.abs(a.y-b.y)>ROW*1.5||Math.abs(a.x-b.x)>SLOT*2.2))continue;
+    if(others.some(function(o){return segD(o.x,o.y+CY,a.x,a.y+CY,b.x,b.y+CY)<56}))continue;
+    bridges.push([a.x,a.y+CY,b.x,b.y+CY]);
+  }
+  function inside(x,y){
+    for(var i=0;i<hm.length;i++){var p=hm[i],dx=(x-p.x)/44,dy=(y-p.y-CY)/(R+44);if(dx*dx*dx*dx+dy*dy*dy*dy<1)return 1}
+    for(i=0;i<bridges.length;i++){var b=bridges[i];if(segD(x,y,b[0],b[1],b[2],b[3])<(b[1]===b[3]?52:44))return 1}
+    return 0;
+  }
+  var G=8,x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  hm.forEach(function(p){x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);y0=Math.min(y0,p.y);y1=Math.max(y1,p.y)});
+  x0-=80;y0-=90;x1+=80;y1+=120;
+  var nx=Math.ceil((x1-x0)/G)+1,ny=Math.ceil((y1-y0)/G)+1,v=[];
+  for(var yy=0;yy<ny;yy++){v.push([]);for(var xx=0;xx<nx;xx++)v[yy].push(inside(x0+xx*G,y0+yy*G))}
+  var segs=[];
+  function pt(cx,cy,e){
+    return e===0?[cx+.5,cy]:e===1?[cx+1,cy+.5]:e===2?[cx+.5,cy+1]:[cx,cy+.5];
+  }
+  var table={1:[[3,2]],2:[[2,1]],3:[[3,1]],4:[[1,0]],5:[[3,0],[1,2]],6:[[2,0]],7:[[3,0]],8:[[0,3]],9:[[0,2]],10:[[0,1],[2,3]],11:[[0,1]],12:[[1,3]],13:[[1,2]],14:[[2,3]]};
+  for(yy=0;yy<ny-1;yy++)for(xx=0;xx<nx-1;xx++){
+    var c=v[yy+1][xx]|(v[yy+1][xx+1]<<1)|(v[yy][xx+1]<<2)|(v[yy][xx]<<3);
+    (table[c]||[]).forEach(function(e){segs.push([pt(xx,yy,e[0]),pt(xx,yy,e[1])])});
+  }
+  var key=function(p){return p[0]+','+p[1]},map={};
+  segs.forEach(function(sg,i){(map[key(sg[0])]=map[key(sg[0])]||[]).push(i)});
+  var used={},loops=[];
+  segs.forEach(function(sg,i){
+    if(used[i])return;var loop=[sg[0]],cur=i;
+    while(cur!=null&&!used[cur]){used[cur]=1;var e=segs[cur][1];loop.push(e);var nxt=(map[key(e)]||[]).filter(function(k){return !used[k]})[0];cur=nxt}
+    if(loop.length>4)loops.push(loop);
+  });
+  function area(l){var a=0;for(var i=0;i<l.length;i++){var p=l[i],q=l[(i+1)%l.length];a+=p[0]*q[1]-q[0]*p[1]}return Math.abs(a/2)}
+  return loops.map(function(l){return l.map(function(p){return [x0+p[0]*G,y0+p[1]*G]})})
+   .filter(function(l){return area(l)>6000})
+   .map(function(l){
+    l=l.filter(function(p,i){return i%3===0});
+    for(var k=0;k<3;k++){var n=[];for(var i=0;i<l.length;i++){var a=l[i],b=l[(i+1)%l.length];n.push([a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25],[a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75])}l=n}
+    var out=[l[0]];for(i=1;i<l.length;i++)if(i%3===0)out.push(l[i]);return out;
+  });
+}
+function wrapNote(t,fs){
+  var maxW=140/fs, out=[];
+  (t||'').split('\n').forEach(function(line){
+    line=line.trim();if(!line)return;
+    var cur='',w=0;
+    for(var i=0;i<line.length;i++){var ch=line[i],cw=line.charCodeAt(i)>255?1:0.55;
+      if(w+cw>maxW&&cur){out.push(cur);cur='';w=0}cur+=ch;w+=cw}
+    if(cur)out.push(cur);
+  });
+  return out;
+}
+var selId=null, selU=null, selN=null;
+function draw(target,forExport){
+  while(target.firstChild)target.removeChild(target.firstChild);
+  var LC='#222';
+  var hm=C.people.filter(function(p){return p.home});
+  if(hm.length){
+    householdLoops(hm).forEach(function(loop){
+      el('path',{d:'M'+loop.map(function(p){return p[0].toFixed(1)+' '+p[1].toFixed(1)}).join('L')+'Z',fill:'none',stroke:'#222','stroke-width':2,'stroke-linejoin':'round'},target);
+    });
+  }
+  var lines=el('g',{fill:'none',stroke:LC,'stroke-width':2,'stroke-linecap':'square'},target);
+  var lv=levels();
+  C.unions.forEach(function(u){
+    var a=P(u.a),b=P(u.b);if(!a&&!b)return;
+    var ks=kids(u.id),mx,uy;
+    if(a&&b){
+      var l=a.x<b.x?a:b,r=a.x<b.x?b:a;
+      var dash=u.type==='cohab'?'6 5':null, path;
+      var mid=S().uline==='mid'&&Math.abs(a.y-b.y)<1&&!C.people.some(function(o){return o!==a&&o!==b&&Math.abs(o.y-a.y)<ROW/2&&o.x>l.x+1&&o.x<r.x-1});
+      if(mid){
+        uy=a.y;
+        var ed=function(p){return R+(p.sex==='u'?4:0)+(p.self&&selfStyle()!=='fill'?5:0)};
+        path='M'+(l.x+ed(l))+' '+uy+'H'+(r.x-ed(r));
+      }else{
+        uy=Math.max(a.y,b.y)+R+12+(lv.u[u.id]||0)*14;
+        path='M'+l.x+' '+(l.y+R)+'V'+uy+'H'+r.x+'V'+(r.y+R);
+      }
+      var pe=el('path',{d:path},lines);if(dash)pe.setAttribute('stroke-dasharray',dash);
+      if(selU===u.id&&!forExport)el('path',{d:path,stroke:'#a68d6c','stroke-width':6,opacity:.45},lines);
+      mx=dropX(u);
+      var an=anchorOf(u),sx;
+      if(an)sx=an.p.x+an.dir*Math.min(SLOT*0.22,Math.abs(an.nb.x-an.p.x)*0.22)-4;
+      else sx=ks.length?(l.x+mx)/2:mx;
+      var yr=unionYears(u);
+      if(yr){
+        var lx=an?(an.p.x+an.nb.x)/2:mx, ly=(an?an.p.y:Math.max(a.y,b.y))-(mid?14+(yr.split(' / ').length-1)*7:0);
+        yr.split(' / ').forEach(function(line,i,arr){
+          var tt=el('text',{x:lx,y:ly+4+(i-(arr.length-1)/2)*14,'text-anchor':'middle','font-size':11,fill:'#333',stroke:'#fff','stroke-width':3,'paint-order':'stroke'},target);tt.textContent=line;
+        });
+      }
+      if(u.type==='divorced'||u.type==='separated'){
+        el('path',{d:'M'+(sx-3)+' '+(uy+9)+'L'+(sx+5)+' '+(uy-9)},lines);
+        if(u.type==='divorced')el('path',{d:'M'+(sx+5)+' '+(uy+9)+'L'+(sx+13)+' '+(uy-9)},lines);
+      }
+      if(!forExport){
+        var hit=el('path',{d:path,fill:'none',stroke:'transparent','stroke-width':22,'pointer-events':'stroke'},target);
+        hit.dataset.u=u.id;
+      }
+    }else{var s=a||b;mx=s.x;uy=s.y+R}
+    if(ks.length){
+      var cy=Math.min.apply(null,ks.map(function(k){return k.y}))-R-18-(lv.k[u.id]||0)*12-(ks.some(function(k){return k.twin&&ks.filter(function(q){return q.twin===k.twin}).length>1})?46:0);
+      var groups={};ks.forEach(function(k){if(k.twin)(groups[k.twin]=groups[k.twin]||[]).push(k)});
+      var xs=ks.map(function(k){var gp=k.twin&&groups[k.twin];return gp&&gp.length>1?gp.reduce(function(sm,q){return sm+q.x},0)/gp.length:k.x}).concat([mx]);
+      el('path',{d:'M'+mx+' '+uy+'V'+cy},lines);
+      if(Math.max.apply(null,xs)-Math.min.apply(null,xs)>0.5)el('path',{d:'M'+Math.min.apply(null,xs)+' '+cy+'H'+Math.max.apply(null,xs)},lines);
+      function topY(k){return k.y-R-(k.self&&selfStyle()!=='fill'?5:0)}
+      ks.forEach(function(k){
+        var gp=k.twin&&groups[k.twin], pe;
+        if(gp&&gp.length>1){
+          var ax=gp.reduce(function(sm,q){return sm+q.x},0)/gp.length;
+          pe=el('path',{d:'M'+ax+' '+cy+'L'+k.x+' '+topY(k)},lines);
+        }else pe=el('path',{d:'M'+k.x+' '+cy+'V'+topY(k)},lines);
+        if(k.adopted)pe.setAttribute('stroke-dasharray','5 4');
+      });
+      Object.keys(groups).forEach(function(gk){
+        var gp=groups[gk];if(gp.length<2||!gp.some(function(q){return q.ident}))return;
+        var ax=gp.reduce(function(sm,q){return sm+q.x},0)/gp.length,xsg=gp.map(function(q){return q.x});
+        var t=0.5,l=Math.min.apply(null,xsg),r=Math.max.apply(null,xsg),yy=cy+(topY(gp[0])-cy)*t;
+        el('path',{d:'M'+(ax+(l-ax)*t)+' '+yy+'H'+(ax+(r-ax)*t)},lines);
+      });
+    }
+  });
+  C.people.forEach(function(p){
+    var g=el('g',{transform:'translate('+p.x+' '+p.y+')'},target);
+    if(!forExport)g.dataset.p=p.id;
+    if(selId===p.id&&!forExport&&!homeMode)el('circle',{r:R+12,fill:'#a68d6c',opacity:.25},g);
+    if(homeMode&&p.home&&!forExport)el('circle',{r:R+12,fill:'#c9a77c',opacity:.4},g);
+    var selfFill=p.self&&selfStyle()==='fill', halfIll=p.ill&&selfStyle()==='fill'&&!p.self;
+    var dark=selfFill||(p.ill&&!halfIll);
+    var fill=selfFill?'#222':(p.ill&&!halfIll)?'#555':'#fff', col=dark?'#fff':'#222';
+    function shape(r,f){
+      if(p.sex==='m')return el('rect',{x:-r,y:-r,width:r*2,height:r*2,fill:f,stroke:'#222','stroke-width':2},g);
+      if(p.sex==='f')return el('circle',{r:r,fill:f,stroke:'#222','stroke-width':2},g);
+      return el('path',{d:'M0 '+(-r-4)+'L'+(r+4)+' 0L0 '+(r+4)+'L'+(-r-4)+' 0Z',fill:f,stroke:'#222','stroke-width':2},g);
+    }
+    if(p.self&&!selfFill)shape(R+5,'#fff');
+    shape(R,fill);
+    if(halfIll){
+      var hp=p.sex==='m'?'M0 '+(-R)+'H'+(-R)+'V'+R+'H0Z':p.sex==='f'?'M0 '+(-R)+'A'+R+' '+R+' 0 0 0 0 '+R+'Z':'M0 '+(-R-4)+'L'+(-R-4)+' 0L0 '+(R+4)+'Z';
+      el('path',{d:hp,fill:'#555',stroke:'#222','stroke-width':2},g);
+    }
+    if(p.dead){var d=R*0.95;el('path',{d:'M'+(-d)+' '+(-d)+'L'+d+' '+d+'M'+d+' '+(-d)+'L'+(-d)+' '+d,stroke:dark?'#fff':'#222','stroke-width':2},g)}
+    var a=age(p);
+    if(p.unk){var tq=el('text',{y:8,'text-anchor':'middle','font-size':24,fill:col,'font-weight':700},g);tq.textContent='?';a=''}
+    if(a&&!p.dead){var t=el('text',{y:6,'text-anchor':'middle','font-size':17,fill:col,'font-weight':600},g);t.textContent=a}
+    var ny=R+(p.self&&!selfFill?5:0)+30;
+    var tn=el('text',{y:ny,'text-anchor':'middle','font-size':15,fill:'#111','font-weight':600,stroke:'#fff','stroke-width':5,'paint-order':'stroke','stroke-linejoin':'round'},g);
+    tn.textContent=p.name||'';
+    var yr=years(p),ly=ny+(p.name?17:2);
+    if(yr)yr+=(p.dead&&a?'（'+a+'歲）':'');else if(p.dead&&a)yr=a+'歲';
+    if(yr){var ty=el('text',{y:ly,'text-anchor':'middle','font-size':12,fill:'#444',stroke:'#fff','stroke-width':4,'paint-order':'stroke','stroke-linejoin':'round'},g);ty.textContent=yr;ly+=16}
+    var nfs=p.nfs||12,nlh=Math.round(nfs*1.35);
+    var nls=wrapNote(p.note,nfs);
+    if(nls.length){
+      var gn=el('g',{transform:'translate('+(p.ndx||0)+' '+(p.ndy||0)+')'},g);
+      if(!forExport){gn.dataset.pn=p.id;el('rect',{x:-60,y:ly-nfs-2,width:120,height:nls.length*nlh+4,fill:'transparent'},gn)}
+      nls.forEach(function(x,i){
+        var te=el('text',{y:ly+i*nlh,'text-anchor':'middle','font-size':nfs,fill:'#444',stroke:'#fff','stroke-width':4,'paint-order':'stroke','stroke-linejoin':'round'},gn);
+        te.textContent=x;
+      });
+    }
+    if(!forExport)el('rect',{x:-R-8,y:-R-8,width:2*R+16,height:2*R+16,fill:'transparent'},g);
+  });
+  (C.notes||[]).forEach(function(n){
+    var g=el('g',{transform:'translate('+n.x+' '+n.y+')'},target);
+    if(!forExport)g.dataset.n=n.id;
+    var ls=(n.text||'（空白文字方塊）').split('\n'),fs=n.fs||13,lh=Math.round(fs*1.4);
+    var w=Math.max.apply(null,ls.map(function(l){var c=0;for(var i=0;i<l.length;i++)c+=l.charCodeAt(i)>255?1:0.55;return c}))*fs+20,h=ls.length*lh+12;
+    n._w=w;n._h=h;
+    if(selN===n.id&&!forExport)el('rect',{x:-w/2-5,y:-h/2-5,width:w+10,height:h+10,rx:8,fill:'#a68d6c',opacity:.25},g);
+    if(n.border)el('rect',{x:-w/2,y:-h/2,width:w,height:h,rx:4,fill:'#fff',stroke:'#222','stroke-width':1.5},g);
+    else if(!forExport)el('rect',{x:-w/2,y:-h/2,width:w,height:h,fill:'transparent'},g);
+    ls.forEach(function(l,i){var t=el('text',{x:-w/2+10,y:-h/2+6+lh*(i+1)-Math.round(fs*0.3),'font-size':fs,fill:n.text?'#111':'#999',stroke:'#fff','stroke-width':3,'paint-order':'stroke','stroke-linejoin':'round'},g);t.textContent=l});
+  });
+}
+function render(){
+  $('title').textContent=C.title||'家系圖';
+  $('empty').hidden=C.people.length>0;
+  draw(world,false);
+  applyView();
+  renderStrip();
+  if(homeMode){if(WIDE.matches)homePanel()}
+  else if(WIDE.matches&&!selU&&!selN){if(sheet.contains(document.activeElement)&&P(selId)){}else if(P(selId))renderPerson(selId);else panelEmpty()}
+}
+
+/* ---------- view: pan / zoom ---------- */
+var view={x:0,y:0,s:1};
+function applyView(){world.setAttribute('transform','translate('+view.x+' '+view.y+') scale('+view.s+')')}
+function bbox(){
+  if(!C.people.length&&!(C.notes||[]).length)return null;
+  var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  (C.notes||[]).forEach(function(n){var w=(n._w||120)/2+10,h=(n._h||30)/2+10;x0=Math.min(x0,n.x-w);x1=Math.max(x1,n.x+w);y0=Math.min(y0,n.y-h);y1=Math.max(y1,n.y+h)});
+  C.people.forEach(function(p){var dx=Math.abs(p.ndx||0);x0=Math.min(x0,p.x-R-40-dx);x1=Math.max(x1,p.x+R+40+dx);y0=Math.min(y0,p.y-R-30);
+    var lines=1+(years(p)?1:0)+wrapNote(p.note,p.nfs||12).length;y1=Math.max(y1,p.y+R+30+lines*16+Math.max(0,p.ndy||0))});
+  return {x:x0,y:y0,w:x1-x0,h:y1-y0};
+}
+function fit(){
+  var b=bbox(),W=svg.clientWidth,H=svg.clientHeight;if(!b||!W||!H)return;
+  if(!sheet.hidden&&!WIDE.matches)H=Math.max(160,sheet.getBoundingClientRect().top-svg.getBoundingClientRect().top);
+  var s=Math.min(W/b.w,H/b.h,1.1);s=Math.max(s,0.15);
+  view.s=s;view.x=W/2-(b.x+b.w/2)*s;view.y=H/2-(b.y+b.h/2)*s;applyView();
+}
+function zoomAt(f,cx,cy){
+  var ns=Math.min(4,Math.max(0.12,view.s*f));f=ns/view.s;
+  view.x=cx-(cx-view.x)*f;view.y=cy-(cy-view.y)*f;view.s=ns;applyView();
+}
+$('zin').onclick=function(){zoomAt(1.25,svg.clientWidth/2,svg.clientHeight/2)};
+$('zout').onclick=function(){zoomAt(0.8,svg.clientWidth/2,svg.clientHeight/2)};
+$('zfit').onclick=fit;
+svg.addEventListener('wheel',function(e){e.preventDefault();var r=svg.getBoundingClientRect();zoomAt(Math.exp(-e.deltaY*0.0015),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+
+var ptrs={},drag=null,pinch=null;
+function local(e){var r=svg.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}}
+function toWorld(pt){return {x:(pt.x-view.x)/view.s,y:(pt.y-view.y)/view.s}}
+svg.addEventListener('pointerdown',function(e){
+  svg.setPointerCapture(e.pointerId);
+  ptrs[e.pointerId]=local(e);
+  var ids=Object.keys(ptrs);
+  if(ids.length===2){
+    var a=ptrs[ids[0]],b=ptrs[ids[1]];
+    if(drag&&drag.moved&&drag.p)endPersonDrag();
+    drag=null;
+    pinch={d:Math.hypot(a.x-b.x,a.y-b.y),cx:(a.x+b.x)/2,cy:(a.y+b.y)/2};return;
+  }
+  var t=e.target, pg=t.closest&&t.closest('[data-p]'), ug=t.dataset&&t.dataset.u;
+  var ng=t.closest&&t.closest('[data-n]'), png=t.closest&&t.closest('[data-pn]');
+  drag={start:local(e),last:local(e),moved:false,p:pg?P(pg.dataset.p):null,u:ug||null,n:ng?N(ng.dataset.n):null};
+  if(drag.p){drag.ox=drag.p.x;drag.oy=drag.p.y}
+  if(drag.n){drag.ox=drag.n.x;drag.oy=drag.n.y}
+  if(png&&!homeMode){drag.pn=P(png.dataset.pn);drag.ox=drag.pn.ndx||0;drag.oy=drag.pn.ndy||0;drag.p=null}
+});
+svg.addEventListener('pointermove',function(e){
+  if(!ptrs[e.pointerId])return;
+  ptrs[e.pointerId]=local(e);
+  var ids=Object.keys(ptrs);
+  if(pinch&&ids.length===2){
+    var a=ptrs[ids[0]],b=ptrs[ids[1]],d=Math.hypot(a.x-b.x,a.y-b.y),cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;
+    view.x+=cx-pinch.cx;view.y+=cy-pinch.cy;applyView();
+    zoomAt(d/pinch.d,cx,cy);pinch={d:d,cx:cx,cy:cy};return;
+  }
+  if(!drag)return;
+  var pt=local(e);
+  if(!drag.moved&&Math.hypot(pt.x-drag.start.x,pt.y-drag.start.y)>7){
+    drag.moved=true;if(drag.p||drag.n||drag.pn)snapshot();
+  }
+  if(!drag.moved)return;
+  if(drag.p){
+    var dx=(pt.x-drag.start.x)/view.s,dy=(pt.y-drag.start.y)/view.s;
+    drag.p.x=Math.round((drag.ox+dx)/8)*8;
+    drag.p.y=Math.round((drag.oy+dy)/(ROW/2))*(ROW/2);
+    draw(world,false);
+  }else if(drag.pn){
+    var nx=drag.ox+(pt.x-drag.start.x)/view.s, nyy=drag.oy+(pt.y-drag.start.y)/view.s;
+    drag.pn.ndx=Math.round(Math.max(-90,Math.min(90,nx)));drag.pn.ndy=Math.round(Math.max(-40,Math.min(70,nyy)));
+    draw(world,false);
+  }else if(drag.n){
+    drag.n.x=Math.round(drag.ox+(pt.x-drag.start.x)/view.s);drag.n.y=Math.round(drag.oy+(pt.y-drag.start.y)/view.s);
+    draw(world,false);
+  }else{
+    view.x+=pt.x-drag.last.x;view.y+=pt.y-drag.last.y;applyView();
+  }
+  drag.last=pt;
+});
+function endPersonDrag(){save()}
+function up(e){
+  delete ptrs[e.pointerId];
+  if(pinch){if(Object.keys(ptrs).length<2)pinch=null;drag=null;return}
+  if(!drag)return;
+  if(homeMode&&!drag.moved&&!drag.n){if(drag.p){snapshot();drag.p.home=!drag.p.home;commit();modeText()}drag=null;return}
+  if(drag.moved){if(drag.p||drag.n||drag.pn)endPersonDrag()}
+  else if(drag.pn)select(drag.pn.id,true);
+  else if(drag.n)selectNote(drag.n.id);
+  else if(drag.p)select(drag.p.id,true);
+  else if(drag.u)selectUnion(drag.u);
+  else deselect();
+  drag=null;
+}
+svg.addEventListener('pointerup',up);
+svg.addEventListener('pointercancel',function(e){delete ptrs[e.pointerId];pinch=null;drag=null});
+
+/* ---------- person sheet ---------- */
+var sheet=$('psheet');
+var WIDE=window.matchMedia('(min-width:760px)');
+function selfP(){for(var i=0;i<C.people.length;i++)if(C.people[i].self)return C.people[i];return C.people[0]||null}
+function target(){return P(selId)||selfP()}
+function closeSheet(){
+  selU=null;selN=null;if(!P(selId))selId=null;
+  if(WIDE.matches){if(P(selId))renderPerson(selId);else panelEmpty()}else sheet.hidden=true;
+  draw(world,false);renderStrip();
+}
+function deselect(){selId=null;selU=null;closeSheet()}
+function panelEmpty(){
+  lastPanel=null;sheet.innerHTML='';
+  if(!C.people.length){div('small',sheet,'<p>按畫面中間的「＋ 新增案主」開始。</p>');return}
+  var head=div('head',sheet);var hb=document.createElement('b');hb.textContent='沒有選取';head.appendChild(hb);
+  div('small',sheet,'<p>點圖上的人來編輯或加家人；點空白處或按「取消選取」回到這裡。</p>');
+  var g=div('grid',sheet);
+  var s=selfP();if(s)g.appendChild(btn('選取案主',function(){select(s.id)}));
+  g.appendChild(btn('◯ 同住圈',startHome));
+  g.appendChild(btn('＋ 文字方塊',addNote));
+  g.appendChild(btn('整理排列',tidy));
+  div('small',sheet,'<p>目前 '+C.people.length+' 人'+((C.notes||[]).length?'、'+C.notes.length+' 個文字方塊':'')+'。</p>');
+}
+function select(id,open){
+  selId=id;selU=null;selN=null;if(!P(id)){deselect();return}
+  if(WIDE.matches||open||!sheet.hidden)renderPerson(id);else{draw(world,false);ensureVisible(P(id).x,P(id).y)}
+  renderStrip();
+}
+function addNote(){
+  snapshot();C.notes=C.notes||[];
+  var W=svg.clientWidth,H=svg.clientHeight,c=toWorld({x:W/2,y:Math.min(H/2,H-140)});
+  var b=C.people.length?bbox():null;
+  if(b){c={x:b.x+b.w+90,y:b.y+30}}
+  var n={id:uid(),x:Math.round(c.x),y:Math.round(c.y),text:''};C.notes.push(n);
+  commit();selectNote(n.id,true);ensureVisible(n.x,n.y);
+}
+function selectNote(id,focus){
+  lastPanel=null;var n=N(id);if(!n)return;selN=id;selU=null;selId=null;draw(world,false);renderStrip();
+  sheet.innerHTML='';sheet.hidden=false;
+  var head=div('head',sheet);var hb=document.createElement('b');hb.textContent='文字方塊';head.appendChild(hb);
+  head.appendChild(btn('✕ 取消選取',deselect,'x'));
+  div('small',sheet,'<p>寫特殊狀況或補充說明，可以拖到圖上任何位置。</p>');
+  var ta=document.createElement('textarea');ta.value=n.text;ta.placeholder='例：案主與母親關係緊張，目前由外婆照顧';ta.style.minHeight='110px';
+  var sn=false;ta.oninput=function(){if(!sn){snapshot();sn=true}n.text=ta.value;save();draw(world,false)};sheet.appendChild(ta);
+  var bs=div('seg',sheet);bs.style.marginTop='10px';
+  bs.appendChild(btn('無外框',function(){snapshot();n.border=false;commit();selectNote(id)},!n.border?'on':''));
+  bs.appendChild(btn('加外框',function(){snapshot();n.border=true;commit();selectNote(id)},n.border?'on':''));
+  sizeSeg(sheet,n.fs,13,function(v){snapshot();n.fs=v;commit();selectNote(id)});
+  var g=div('grid',sheet);g.style.marginTop='12px';
+  g.appendChild(btn('刪除這個文字方塊',function(){snapshot();C.notes=C.notes.filter(function(x){return x.id!==id});selN=null;commit();closeSheet();hint('已刪除，可按復原')},'danger'));
+  if(focus)setTimeout(function(){ta.focus()},50);
+}
+$('addtxt').onclick=addNote;
+function sizeSeg(parent,cur,def,onpick){
+  var row=div('seg',parent);row.style.marginTop='8px';
+  [[def,'字：標準'],[def-2,'小'],[def-4,'更小']].forEach(function(o){
+    row.appendChild(btn(o[1],function(){onpick(o[0])},(cur||def)===o[0]?'on':''));
+  });
+}
+var homeMode=false;
+function startHome(){
+  if(!C.people.length)return;
+  homeMode=true;selU=null;if(!WIDE.matches)sheet.hidden=true;
+  $('mode').hidden=false;modeText();render();
+}
+function endHome(){homeMode=false;$('mode').hidden=true;closeSheet();render()}
+function modeText(){
+  var n=C.people.filter(function(p){return p.home}).length;
+  $('modetxt').textContent='同住圈：點家人圈進來，再點一次拿掉（已圈 '+n+' 人）';
+  if(WIDE.matches&&homeMode)homePanel();
+}
+$('modeok').onclick=endHome;
+$('modeclr').onclick=function(){if(!C.people.some(function(p){return p.home}))return;snapshot();C.people.forEach(function(p){p.home=false});commit();modeText()};
+function homePanel(){
+  lastPanel=null;sheet.innerHTML='';
+  var head=div('head',sheet);var hb=document.createElement('b');hb.textContent='同住圈';head.appendChild(hb);
+  div('small',sheet,'<p>在右邊的圖上點家人，就會被圈進同住圈；再點一次拿掉。也可以直接在下面勾選。</p>');
+  var list=div('list',sheet);
+  C.people.slice().sort(function(a,b){return a.y-b.y||a.x-b.x}).forEach(function(p){
+    var it=div('it',list);div('n',it).textContent=name(p)+(p.self&&p.name!=='案主'?'（案主）':'');
+    it.appendChild(btn(p.home?'✓ 同住':'同住',function(){snapshot();p.home=!p.home;commit();modeText()},p.home?'on':''));
+  });
+  var g=div('grid',sheet);g.style.marginTop='12px';
+  g.appendChild(btn('完成',endHome,'pri'));
+}
+function renderStrip(){
+  var st=$('strip');st.innerHTML='';var t=target();
+  if(homeMode){
+    var w=div('who',st);w.innerHTML='同住圈<b>點家人</b>';
+    var ok=btn('完成',endHome,'pri');st.appendChild(ok);
+    st.appendChild(btn('清除',function(){$('modeclr').onclick()}));
+    return;
+  }
+  var who=div('who',st);
+  if(P(selId)){who.innerHTML='對象<b></b>';who.querySelector('b').textContent=name(P(selId))}
+  else{who.innerHTML='未選人<span style="display:block;font-size:10px">按了加在案主</span>'}
+  function sb(label,fn,on){var b=btn(label,function(){var p=target();if(p)fn(p)},on?'on':'');b.disabled=!t;st.appendChild(b);return b}
+  if(!t){st.appendChild(btn('＋\n案主',addSelf,'pri'));st.lastChild.style.whiteSpace='pre-line';return}
+  sb('＋父母',addParents);
+  sb(unionsOf(t.id).some(function(u){return u.a&&u.b})?'＋另一段婚姻':'＋配偶',addSpouse);
+  sb('＋兒子',function(p){childFor(p,'m')});
+  sb('＋女兒',function(p){childFor(p,'f')});
+  sb('＋兄弟',function(p){addSibling(p,'m')});
+  sb('＋姊妹',function(p){addSibling(p,'f')});
+  sb('＋雙胞胎',addTwin);
+  st.appendChild(document.createElement('hr'));
+  [['unk','不詳'],['dead','過世'],['home','同住'],['ill','疾病']].forEach(function(o){
+    if(t.self&&(o[0]==='unk'||o[0]==='dead'))return;
+    sb(o[1],function(p){snapshot();p[o[0]]=!p[o[0]];commit();select(p.id)},t[o[0]]);
+  });
+  st.appendChild(document.createElement('hr'));
+  sb('◯ 同住圈',startHome);
+  st.appendChild(btn('＋文字',addNote));
+  sb('✎ 資料',function(p){personTab='info';select(p.id,true)});
+}
+function childFor(p,sex){
+  var us=unionsOf(p.id);
+  if(us.length<=1)addChild(p,us[0]&&us[0].id,sex);
+  else pickUnion(p,us,function(uid){addChild(p,uid,sex)});
+}
+function btn(label,fn,cls){var b=document.createElement('button');b.type='button';b.textContent=label;if(cls)b.className=cls;b.onclick=fn;return b}
+function div(cls,parent,html){var d=document.createElement('div');if(cls)d.className=cls;if(html)d.innerHTML=html;if(parent)parent.appendChild(d);return d}
+var personTab='add';
+var lastPanel=null;
+function renderPerson(id){
+  var p=P(id), same=lastPanel===id&&!sheet.hidden, keep=sheet.scrollTop;lastPanel=id;
+  draw(world,false);
+  sheet.innerHTML='';sheet.hidden=false;
+  var head=div('head',sheet);var hb=document.createElement('b');hb.textContent=name(p);head.appendChild(hb);
+  head.appendChild(btn('✕ 取消選取',deselect,'x'));
+  var editSnap=false;
+  function touch(){if(!editSnap){snapshot();editSnap=true}}
+  div('lab',sheet,'名字或稱謂');
+  var nm=document.createElement('input');nm.type='text';nm.value=p.name;nm.placeholder='例：王大明、父、外婆';
+  nm.oninput=function(){touch();p.name=nm.value.trim();hb.textContent=name(p);save();renderStrip();draw(world,false)};
+  sheet.appendChild(nm);
+  var tabs=div('tabs',sheet),addBox=div('pane add',sheet),info=div('pane info',sheet);
+  [['add','加家人'],['info','標記']].forEach(function(o){
+    var b=btn(o[1],function(){personTab=o[0];show()});b.dataset.t=o[0];tabs.appendChild(b);
+  });
+  function show(){
+    addBox.hidden=personTab!=='add';info.hidden=personTab!=='info';
+    [].forEach.call(tabs.children,function(b){b.className=b.dataset.t===personTab?'on':''});
+    tabs.style.marginBottom='-1px';
+  }
+  div('lab',info,'性別');
+  var seg=div('seg',info);
+  [['m','男 □'],['f','女 ○'],['u','未知 ◇']].forEach(function(o){
+    var b=btn(o[1],function(){snapshot();p.sex=o[0];commit();select(id)},p.sex===o[0]?'on':'');seg.appendChild(b);
+  });
+  div('lab',info,'標記');
+  var ck=div('chk',info);
+  [['self','案主'],['unk','不詳 ?'],['dead','已過世 ✕'],['ill','疾病／特殊（塗滿）']].forEach(function(o){
+    if(p.self&&(o[0]==='unk'||o[0]==='dead'))return;
+    ck.appendChild(btn(o[1],function(){
+      snapshot();
+      if(o[0]==='self'&&!p.self){C.people.forEach(function(q){q.self=false});p.unk=false;p.dead=false;p.death=''}
+      p[o[0]]=!p[o[0]];commit();select(id);
+    },p[o[0]]?'on':''));
+  });
+  if(p.pu)ck.appendChild(btn('收養（虛線）',function(){snapshot();p.adopted=!p.adopted;commit();select(id)},p.adopted?'on':''));
+  div('lab',info,'同住');
+  var hs=div('chk',info);
+  hs.appendChild(btn(p.home?'✓ 同住（已圈進）':'同住（圈進來）',function(){snapshot();p.home=!p.home;commit();select(id)},p.home?'on':''));
+  hs.appendChild(btn('圈選模式 ›',startHome));
+  var two=div('two',info);
+  var c1=div('',two),c2=div('',two);if(p.self)c2.hidden=true;
+  div('lab',c1,'出生年（'+(roc()?'民國':'西元')+'）');div('lab',c2,'過世年');
+  var by=document.createElement('input');by.type='number';by.inputMode='numeric';by.placeholder=roc()?'例：49':'例：1960';by.value=inY(p.birth);
+  by.oninput=function(){touch();p.birth=fromInput(by.value);save();draw(world,false)};c1.appendChild(by);
+  var dy=document.createElement('input');dy.type='number';dy.inputMode='numeric';dy.placeholder=p.dead?'不詳可空白':'在世免填';dy.value=inY(p.death);
+  dy.oninput=function(){touch();p.death=fromInput(dy.value);if(p.death&&!p.dead){p.dead=true;render();}save();draw(world,false)};c2.appendChild(dy);
+  var two2=div('two',info),c3=div('',two2);div('',two2);
+  div('lab',c3,'或直接填年齡');
+  var ag=document.createElement('input');ag.type='number';ag.inputMode='numeric';
+  function agPh(){ag.placeholder=p.birth&&age(p)?'自動：'+age(p)+' 歲':'例：35'}
+  ag.value=p.birth?'':(p.age||'');agPh();
+  ag.oninput=function(){touch();var n=parseInt(ag.value,10);p.age=n>=0&&n<150?n:'';if(p.age!==''){p.birth='';by.value=''}agPh();save();draw(world,false)};c3.appendChild(ag);
+  by.addEventListener('input',function(){if(p.birth){delete p.age;ag.value=''}agPh()});
+  dy.addEventListener('input',agPh);
+
+  var gr=div('grid',addBox);
+  gr.appendChild(btn('＋ 父母',function(){addParents(p)}));
+  gr.appendChild(btn(unionsOf(p.id).some(function(u){return u.a&&u.b})?'＋ 另一段婚姻':'＋ 配偶',function(){addSpouse(p)}));
+  var us=unionsOf(p.id);
+  function childBtn(label,sex){return btn(label,function(){childFor(p,sex)})}
+  gr.appendChild(childBtn('＋ 兒子','m'));
+  gr.appendChild(childBtn('＋ 女兒','f'));
+  gr.appendChild(btn('＋ 兄弟',function(){addSibling(p,'m')}));
+  gr.appendChild(btn('＋ 姊妹',function(){addSibling(p,'f')}));
+  gr.appendChild(btn(p.twin?'＋ 再一個（多胞胎）':'＋ 雙胞胎',function(){addTwin(p)}));
+  if(p.twin)gr.appendChild(btn(p.ident?'✓ 同卵':'同卵？',function(){snapshot();C.people.forEach(function(q){if(q.twin===p.twin)q.ident=!p.ident});commit();select(p.id)},p.ident?'on':''));
+  if(p.twin)gr.appendChild(btn('不是雙胞胎',function(){snapshot();var g=p.twin;p.twin=null;p.ident=false;var rest=C.people.filter(function(q){return q.twin===g});if(rest.length<2)rest.forEach(function(q){q.twin=null;q.ident=false});commit();select(p.id)}));
+  div('lab',addBox,'排列順序（左邊是老大，跟旁邊的手足對調）');
+  var od=div('seg',addBox);
+  od.appendChild(btn('◀ 往左移',function(){moveSide(p,-1)}));
+  od.appendChild(btn('往右移 ▶',function(){moveSide(p,1)}));
+  if(us.length){
+    div('lab',addBox,'婚姻關係');
+    var ul=div('chk',addBox);
+    us.forEach(function(u){var o=P(partner(u,p.id));ul.appendChild(btn((o?'和 '+name(o):'單親')+'：'+TYPES[u.type]+' ›',function(){selectUnion(u.id)}))});
+  }
+  var nb=div('notebox',sheet);
+  div('lab',nb,'備註（顯示在名字下面，例如：職業、疾病）');
+  var nt=document.createElement('textarea');nt.value=p.note;nt.placeholder='一行一項';
+  nt.oninput=function(){touch();p.note=nt.value;save();draw(world,false)};nb.appendChild(nt);
+  sizeSeg(nb,p.nfs,12,function(v){snapshot();p.nfs=v;commit();select(id)});
+  div('small',nb,'<p style="margin:6px 0 0">備註可以在圖上直接拖動，在這個人附近調整位置。</p>');
+  if(p.ndx||p.ndy)nb.appendChild(btn('備註放回原位',function(){snapshot();p.ndx=0;p.ndy=0;commit();select(id)}));
+  var dl=div('delbox',sheet);
+  dl.appendChild(btn('刪除這個人',function(){delPerson(p)},'danger'));
+  show();if(same)sheet.scrollTop=keep;else{sheet.scrollTop=0;ensureVisible(p.x,p.y)}
+}
+function ensureVisible(x,y){
+  var top=svg.getBoundingClientRect().top, side=sheet.hidden||WIDE.matches, sh=side?0:sheet.getBoundingClientRect().top-top;
+  var H=side?svg.clientHeight:sh, W=svg.clientWidth;
+  var sx=x*view.s+view.x, sy=y*view.s+view.y, m=70*view.s+20;
+  var dx=0,dy=0;
+  if(sy>H-m)dy=H-m-sy; if(sy<m)dy=m-sy;
+  if(sx<50)dx=50-sx; if(sx>W-50)dx=W-50-sx;
+  if(dx||dy){view.x+=dx;view.y+=dy;applyView()}
+}
+var TYPES={married:'結婚',divorced:'離婚',separated:'分居',cohab:'同居'};
+function pickUnion(p,us,cb){
+  openModal('跟誰生的？',function(box){
+    var list=div('list',box);
+    us.forEach(function(u){var o=P(partner(u,p.id));var it=div('it',list);var n=div('n',it);
+      n.textContent=(o?'和 '+name(o):'對象不詳')+'（'+TYPES[u.type]+(unionYears(u)?' '+unionYears(u):'')+'）';
+      it.appendChild(btn('選這個',function(){closeModal();cb(u.id)},'pri'))});
+    if(!us.some(function(u){return !u.a||!u.b})){
+      var it=div('it',list);div('n',it).textContent='另一個對象不詳';
+      it.appendChild(btn('選這個',function(){closeModal();cb(null)}));
+    }
+  });
+}
+function selectUnion(id){
+  lastPanel=null;var u=U(id);if(!u)return;selU=id;selN=null;selId=null;draw(world,false);
+  var a=P(u.a),b=P(u.b);
+  sheet.innerHTML='';sheet.hidden=false;
+  var head=div('head',sheet);var hb=document.createElement('b');hb.textContent=(a?name(a):'?')+' ＆ '+(b?name(b):'?');head.appendChild(hb);
+  head.appendChild(btn('✕ 取消選取',deselect,'x'));
+  div('lab',sheet,'關係');
+  var seg=div('seg',sheet);
+  Object.keys(TYPES).forEach(function(k){seg.appendChild(btn(TYPES[k]+(k==='divorced'?' //':k==='separated'?' /':k==='cohab'?' ┄':''),function(){snapshot();u.type=k;commit();selectUnion(id)},u.type===k?'on':''))});
+  var tw=div('two',sheet),c1=div('',tw),c2=div('',tw);
+  div('lab',c1,u.type==='cohab'?'同居年':'結婚年');div('lab',c2,u.type==='divorced'?'離婚年':u.type==='separated'?'分居年':'結束年');
+  var snapped=false;
+  [['start',c1],['end',c2]].forEach(function(o){
+    var inp=document.createElement('input');inp.type='number';inp.inputMode='numeric';inp.placeholder=(roc()?'民國':'西元')+'，可空白';inp.value=inY(u[o[0]]);
+    inp.oninput=function(){if(!snapped){snapshot();snapped=true}u[o[0]]=fromInput(inp.value);save();draw(world,false)};o[1].appendChild(inp);
+  });
+  div('lab',sheet,'加這段婚姻的子女');
+  var gr=div('grid',sheet);
+  gr.appendChild(btn('＋ 兒子',function(){addChild(a||b,id,'m')}));
+  gr.appendChild(btn('＋ 女兒',function(){addChild(a||b,id,'f')}));
+  var two=div('grid',sheet);two.style.marginTop='8px';
+  if(a)two.appendChild(btn('編輯 '+name(a),function(){select(a.id)}));
+  if(b)two.appendChild(btn('編輯 '+name(b),function(){select(b.id)}));
+  if(a&&b)ensureVisible((a.x+b.x)/2,a.y);
+}
+
+/* ---------- modal ---------- */
+var modal=$('modal'),msheet=$('msheet');
+function openModal(title,build,anchor,align){
+  if(anchor&&!modal.hidden&&modal.dataset.anchor===anchor.id){closeModal();return}
+  modal.dataset.anchor=anchor?anchor.id:'';
+  msheet.innerHTML='';
+  if(anchor){
+    modal.classList.add('drop');
+    var r=anchor.getBoundingClientRect();
+    msheet.style.top=(r.bottom+6)+'px';
+    if(align==='right'){msheet.style.right=Math.max(8,window.innerWidth-r.right)+'px';msheet.style.left='auto'}
+    else{var dw=Math.min(330,window.innerWidth-16);msheet.style.left=Math.max(8,Math.min(r.left,window.innerWidth-dw-8))+'px';msheet.style.right='auto'}
+    if(title){var h=div('dhead',msheet);h.textContent=title}
+  }else{
+    modal.classList.remove('drop');msheet.style.top=msheet.style.left=msheet.style.right='';
+    var head=div('head',msheet);var hb=document.createElement('b');hb.textContent=title;head.appendChild(hb);
+    head.appendChild(btn('關閉',closeModal));
+  }
+  build(msheet);modal.hidden=false;
+}
+function closeModal(){modal.hidden=true;modal.dataset.anchor=''}
+modal.addEventListener('click',function(e){if(e.target===modal)closeModal()});
+
+/* ---------- menu (the chart's name follows the case) ---------- */
+$('title').onclick=function(){hint('名稱跟著個案，在上方改個案名稱即可')};
+$('menu').onclick=function(){
+  openModal('家系圖',function(box){
+    function mi(label,fn,cls){var b=btn(label,fn,'mi'+(cls?' '+cls:''));box.appendChild(b);return b}
+    mi('⚙ 設定',function(){closeModal();settings()});
+    box.appendChild(document.createElement('hr'));
+    mi('⤓ 存成家系圖檔（.json）',function(){closeModal();saveFile()});
+    mi('⤒ 從家系圖檔匯入',function(){closeModal();openFile()});
+    box.appendChild(document.createElement('hr'));
+    var clr=mi('清空這張',function(){
+      if(!C.people.length&&!(C.notes||[]).length)return;
+      if(!clr.dataset.ok){clr.dataset.ok=1;clr.textContent='再按一次確認清空（可按復原）';return}
+      snapshot();C.people=[];C.unions=[];C.notes=[];closeModal();closeSheet();commit()},'danger');
+    div('small',box,'<p>家系圖跟著個案一起存。以前在家系圖工具存成的 .json 檔，可以用「匯入」帶進這個個案。</p>');
+  },$('menu'));
+};
+function saveFile(){
+  var blob=new Blob([JSON.stringify(C,null,1)],{type:'application/json'});
+  shareOrDownload(blob,(C.title||'家系圖')+'_家系圖.json');
+}
+function openFile(){
+  var inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';
+  inp.onchange=function(){var f=inp.files[0];if(!f)return;f.text().then(function(t){
+    try{var d=JSON.parse(t);if(!d.people||!d.unions)throw 0;
+      snapshot();C.people=d.people;C.unions=d.unions;C.notes=d.notes||[];if(d.selfStyle)C.selfStyle=d.selfStyle;
+      deselect();commit();fit();hint('已匯入')}
+    catch(e){hint('這不是家系圖的檔案')}
+  })};
+  inp.click();
+}
+function settings(){
+  openModal('設定',function(box){
+    div('lab',box,'案主畫法');
+    var a=div('seg',box);
+    [['double','雙層框'],['fill','塗黑']].forEach(function(o){a.appendChild(btn(o[1],function(){S().selfStyle=o[0];save();render();if(P(selId))renderPerson(selId);settings()},(S().selfStyle||'double')===o[0]?'on':''))});
+    div('small',box,'<p>選「塗黑」時，其他人的「疾病／特殊」會改成塗一半，才分得出來。</p>');
+    div('lab',box,'年份顯示');
+    var e=div('seg',box);
+    [['ad','西元'],['roc','民國']].forEach(function(o){e.appendChild(btn(o[1],function(){S().era=o[0];save();render();if(P(selId))renderPerson(selId);settings()},(S().era||'ad')===o[0]?'on':''))});
+    div('small',box,'<p>民國會顯示成「民79年生」；輸入出生年時也用民國填。已填的年份會自動換算，不用重打。</p>');
+    div('lab',box,'婚姻線位置');
+    var m=div('seg',box);
+    [['below','畫在下方'],['mid','兩人中間']].forEach(function(o){m.appendChild(btn(o[1],function(){S().uline=o[0];save();render();settings()},(S().uline||'below')===o[0]?'on':''))});
+    div('small',box,'<p>「兩人中間」是在兩個符號正中間拉一條橫線；如果兩人中間隔著別人（例如多段婚姻），那條線還是會畫在下方，才不會穿過別人。</p>');
+  });
+}
+function legend(){
+  openModal('符號說明',function(box){
+    var d=div('legend',box);
+    d.innerHTML='<svg viewBox="0 0 340 326" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif" font-size="13" fill="none" stroke="#222" stroke-width="2">'+
+    '<rect x="14" y="14" width="30" height="30" fill="#fff"/><text x="54" y="34" fill="#222" stroke="none">男</text>'+
+    '<circle cx="129" cy="29" r="15" fill="#fff"/><text x="152" y="34" fill="#222" stroke="none">女</text>'+
+    '<path d="M234 10L253 29L234 48L215 29Z" fill="#fff"/><text x="262" y="34" fill="#222" stroke="none">性別不詳</text>'+
+    '<rect x="10" y="66" width="38" height="38" fill="#fff"/><rect x="14" y="70" width="30" height="30" fill="#fff"/><rect x="56" y="70" width="30" height="30" fill="#222"/><text x="20" y="122" fill="#222" stroke="none">案主（雙框或塗黑）</text>'+
+    '<circle cx="139" cy="85" r="15" fill="#fff"/><path d="M125 71L153 99M153 71L125 99"/><text x="162" y="90" fill="#222" stroke="none">過世</text>'+
+    '<rect x="219" y="70" width="30" height="30" fill="#555"/><text x="262" y="90" fill="#222" stroke="none">疾病／特殊</text>'+
+    '<g transform="translate(0 26)"><path d="M20 130V150H90V130"/><text x="100" y="148" fill="#222" stroke="none">結婚</text>'+
+    '<path d="M180 130V150H250V130"/><path d="M207 159L215 141M215 159L223 141"/><text x="260" y="148" fill="#222" stroke="none">離婚</text>'+
+    '<path d="M20 180V200H90V180"/><path d="M51 209L59 191"/><text x="100" y="198" fill="#222" stroke="none">分居</text>'+
+    '<path d="M180 180V200H250V180" stroke-dasharray="6 5"/><text x="260" y="198" fill="#222" stroke="none">同居</text>'+
+    '<path d="M55 230V250M20 250H90M20 250V270M90 250V270" /><path d="M55 250V270" stroke-dasharray="5 4"/><text x="100" y="268" fill="#222" stroke="none">子女（虛線＝收養）</text>'+
+    '<rect x="230" y="232" width="96" height="56" rx="24"/><text x="248" y="265" fill="#222" stroke="none">同住家人</text>'+
+    '</g></svg>';
+    div('small',d,'<p>雙胞胎：子女線從同一點斜著分岔；同卵雙胞胎再加一條橫線。符號裡的「?」表示這個人不詳（例如父不詳）。符號裡的數字是年齡（用出生年自動算）。點婚姻線可以改成離婚、分居、同居。</p>');
+  },$('help'),'right');
+}
+$('help').onclick=legend;
+
+/* ---------- export (files are saved by the parent page) ---------- */
+function shareOrDownload(blob,fname){try{parent.postMessage({type:'genogram-download',filename:fname,data:blob},'*')}catch(e){hint('這裡無法存檔')}}
+function exportSVG(){
+  var b=bbox();if(!b)return null;var pad=30,tH=44;
+  var s=document.createElementNS(NS,'svg');
+  s.setAttribute('xmlns',NS);
+  var W=b.w+pad*2,H=b.h+pad*2+tH;
+  s.setAttribute('width',W);s.setAttribute('height',H);s.setAttribute('viewBox','0 0 '+W+' '+H);
+  s.setAttribute('font-family','-apple-system,"PingFang TC","Noto Sans TC",sans-serif');
+  el('rect',{width:W,height:H,fill:'#fff'},s);
+  var t=el('text',{x:pad,y:pad+18,'font-size':20,'font-weight':700,fill:'#111'},s);t.textContent=C.title||'家系圖';
+  var g=el('g',{transform:'translate('+(pad-b.x)+' '+(pad+tH-b.y)+')'},s);
+  draw(g,true);
+  return {svg:s,W:W,H:H};
+}
+$('out').onclick=function(){
+  if(!C.people.length){hint('先新增人物');return}
+  openModal('輸出',function(box){
+    function mi(label,fn){box.appendChild(btn(label,fn,'mi'))}
+    mi('圖片（PNG），可貼進 Word',function(){closeModal();toPNG(function(bl){if(bl)shareOrDownload(bl,(C.title||'家系圖')+'_家系圖.png');else hint('圖片產生失敗，請改用 SVG')})});
+    mi('向量圖（SVG），放大不糊',function(){closeModal();var r=exportSVG();shareOrDownload(new Blob([new XMLSerializer().serializeToString(r.svg)],{type:'image/svg+xml'}),(C.title||'家系圖')+'_家系圖.svg')});
+    box.appendChild(document.createElement('hr'));
+    mi('存成家系圖檔（之後可再匯入）',function(){closeModal();saveFile()});
+  },$('out'));
+};
+function toPNG(cb){
+  var r=exportSVG();if(!r){cb(null);return}
+  var scale=Math.min(3,4000/Math.max(r.W,r.H));
+  var data=new XMLSerializer().serializeToString(r.svg);
+  var img=new Image();
+  img.onload=function(){
+    var c=document.createElement('canvas');c.width=Math.round(r.W*scale);c.height=Math.round(r.H*scale);
+    var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
+    c.toBlob(function(bl){cb(bl,r.W,r.H)},'image/png');
+  };
+  img.onerror=function(){cb(null)};
+  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(data);
+}
+
+/* ---------- misc ---------- */
+var ht;
+function hint(t){var h=$('hint');h.textContent=t;h.classList.add('show');clearTimeout(ht);ht=setTimeout(function(){h.classList.remove('show')},1800)}
+$('start').onclick=addSelf;
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(!modal.hidden)closeModal();else if(homeMode)endHome();else deselect()}});
+window.addEventListener('resize',function(){applyView()});
+WIDE.addEventListener&&WIDE.addEventListener('change',function(){closeSheet();fit()});
+
+/* ---------- talk to the parent page ---------- */
+window.addEventListener('message',function(e){
+  if(e.source!==parent)return;var d=e.data||{};
+  if(d.type==='genogram-load'){
+    var c=d.chart&&d.chart.people?JSON.parse(JSON.stringify(d.chart)):newChart('家系圖');
+    c.id=c.id||uid();c.unions=c.unions||[];c.notes=c.notes||[];c.title=d.title||c.title||'家系圖';
+    C=c;undoStack=[];selId=null;selU=null;selN=null;if(homeMode){homeMode=false;$('mode').hidden=true}closeModal();closeSheet();render();setTimeout(fit,0);
+  }else if(d.type==='genogram-title'){C.title=d.title||'家系圖';$('title').textContent=C.title}
+  else if(d.type==='genogram-fit'){setTimeout(fit,0)}
+  else if(d.type==='genogram-png'){
+    if(!C.people.length){parent.postMessage({type:'genogram-png',id:d.id,none:true},'*');return}
+    toPNG(function(bl,W,H){parent.postMessage({type:'genogram-png',id:d.id,data:bl,W:W,H:H},'*')});
+  }
+});
+render();setTimeout(fit,0);
+try{parent.postMessage({type:'genogram-ready'},'*')}catch(e){}
+})();
+</script>
+</body>
+</html>
