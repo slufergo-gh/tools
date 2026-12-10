@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>個案概念化</title>
+<meta name="claude:search" content="以需求導向理論整理個案的填寫工具：記錄主訴、逐一填寫事件並標上事件類型與需求滿足狀態，把事件歸入個人模式，再用可收放的時間軸依模式排列事件。另有環境模式（家庭、學校）、生理狀態與資源頁，這些頁面的事件也會出現在時間軸上，並能依六大需求一次看到相關事件。像是個案概念化工作表或個案記錄本。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+/* VOICE 工作用、安靜，像一本整理得很好的個案記錄本
+   IDEA 紙本個案概念化工作表：主訴在上，事件卡、模式欄、時間軸方格、需求索引
+   PICTURE 工具本身：事件卡片列表與時間軸方格（模式為列、時間段為欄）
+   COLOUR 石灰白底、白色紙面、墨黑字，磚紅為重點；六種需求各有一個沉穩的顏色
+   TYPE Noto Sans TC 700 標題 + Noto Sans TC 內文
+   LAYOUT 上方個案列與分頁；內容一欄；事件編輯從右側滑出，手機上全螢幕 */
+:root{color-scheme:light dark;--bg:light-dark(#e9e6e1,#171513);--paper:light-dark(#ffffff,#22201d);--ink:light-dark(#1b1a18,#ece8e2);--mute:light-dark(#6b6660,#a39d95);--line:light-dark(#d6d1ca,#3a3631);--acc:light-dark(#c8371e,#ff7a5c);--soft:light-dark(#f4f1ec,#2b2825);
+--n1:light-dark(#8a5a12,#e0b25e);--n2:light-dark(#b0302a,#ff8b80);--n3:light-dark(#1f6f8b,#72c4e0);--n4:light-dark(#7a4bb0,#c4a0f0);--n5:light-dark(#2f7d32,#86d48a);--n6:light-dark(#5b5b70,#b8b8d0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--paper);border-radius:8px;padding:8px 14px;min-height:40px}
+button:hover{border-color:var(--ink)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+button.ghost{background:transparent;border-color:transparent;color:var(--mute)}
+button.danger{color:var(--acc);white-space:nowrap;flex:none}
+input,select,textarea{font-size:16px;border:1px solid var(--line);background:var(--paper);border-radius:8px;padding:8px 10px;width:100%}
+textarea{min-height:84px;resize:vertical;line-height:1.6}
+label.f{display:block;font-size:14px;color:var(--mute);margin:14px 0 4px}
+.top{background:var(--paper);border-bottom:1px solid var(--line);padding:14px max(4vw,16px) 0}
+.row1{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+h1{font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0 12px 0 0;letter-spacing:-.01em}
+.fm{position:relative}
+.menu{position:absolute;top:calc(100% + 6px);left:0;z-index:30;background:var(--paper);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.15);min-width:250px;padding:6px;display:flex;flex-direction:column}
+.menu[hidden]{display:none}
+.menu button{border:0;background:none;text-align:left;border-radius:6px;padding:8px 12px;min-height:38px;display:flex;justify-content:space-between;gap:12px}
+.menu button:hover{background:var(--soft)}
+.menu hr{border:0;border-top:1px solid var(--line);margin:6px 4px;width:auto}
+.menu .mh{font-size:12px;color:var(--mute);padding:4px 12px}
+.menu .on{font-weight:700}
+.curname{font-weight:700;font-size:17px;width:min(320px,40vw);border-color:transparent;background:transparent;padding:6px 8px}
+.curname:hover{border-color:var(--line)}
+.curname:focus{background:var(--paper);border-color:var(--ink)}
+.curname[hidden]{display:none}
+.olist{display:grid;gap:6px;margin-top:10px}
+.olist button{text-align:left;display:flex;justify-content:space-between;gap:10px}
+.olist small{color:var(--mute);white-space:nowrap}
+.chk{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:16px}
+.chk input{width:20px;height:20px;flex:none}
+.status{font-size:13px;color:var(--mute);margin-left:auto;white-space:nowrap}
+.status.warn{color:var(--acc)}
+.tabs{display:flex;gap:4px;overflow-x:auto;margin-top:12px}
+.tabs button{flex:none;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:10px 14px;white-space:nowrap;color:var(--mute)}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc);font-weight:700}
+main{padding:20px max(4vw,16px) 60px;max-width:1240px;margin:0 auto}
+#genowrap{position:fixed;left:0;right:0;bottom:0;background:var(--paper)}#genowrap[hidden]{display:none}#genowrap iframe{border:0;width:100%;height:100%;display:block}
+body.geno main{display:none}
+.sample{font-size:13px;color:var(--mute);margin:0 0 12px}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:18px}
+.panel+.panel{margin-top:16px}
+h2{font-size:20px;margin:0 0 4px}
+.hint{font-size:14px;color:var(--mute);margin:0 0 10px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 10px}
+.bar h2{margin-right:auto}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:13px;border:1px solid var(--line);border-radius:999px;padding:2px 10px;white-space:nowrap;background:var(--soft)}
+.chip.tag{border-color:var(--ink);background:transparent}
+.chip.hyp{border-style:dashed}
+.need{border-color:currentColor;background:transparent}
+.evs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.ev{text-align:left;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;min-height:120px}
+.ev:hover{border-color:var(--ink)}
+.ev b{font-size:17px;line-height:1.35}
+.ev .when{font-size:13px;color:var(--mute)}
+.ev p{margin:0;font-size:14px;color:var(--mute);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.empty{color:var(--mute);font-size:15px;padding:24px;text-align:center;border:1px dashed var(--line);border-radius:12px}
+.filters{display:flex;flex-wrap:wrap;gap:8px}
+.filters select{width:auto}
+/* drawer */
+.ovl{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;z-index:20}
+.ovl.on{display:block}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--paper);z-index:21;transform:translateX(105%);transition:transform .2s;overflow-y:auto;padding:18px 20px 40px;border-left:1px solid var(--line)}
+.drawer.on{transform:none}
+.dhead{display:flex;gap:8px;align-items:center;position:sticky;top:-18px;background:var(--paper);padding:10px 0;margin-top:-10px;z-index:1;border-bottom:1px solid var(--line)}
+.dhead h2{margin-right:auto}
+.tog{display:flex;flex-wrap:wrap;gap:6px}
+.tog button{min-height:36px;padding:4px 12px;border-radius:999px;font-size:14px}
+.tog button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.needrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;margin-top:6px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;margin-top:18px}
+.seg button{border:0;border-radius:999px;min-height:36px;background:none}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.box{border:1px solid var(--line);border-radius:10px;padding:4px 14px 14px;margin-top:10px;background:var(--soft)}
+/* patterns */
+.pats{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:14px}
+.pat{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px}
+.pat.hypo{border-style:dashed}
+.pat .h{display:flex;gap:8px;align-items:center}
+.pat .h input{font-weight:700;font-size:17px}
+.mini{list-style:none;margin:8px 0 0;padding:0;font-size:14px}
+.mini li button{border:0;background:none;padding:4px 0;min-height:0;text-align:left;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+/* timeline */
+.scroll{overflow-x:auto}
+.tl{display:grid;border:1px solid var(--line);border-radius:12px;background:var(--paper);width:max-content;max-width:none}
+.tl>div{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px;min-height:64px}
+.tl .gh,.tl .ph{min-height:34px}
+.tl .gh{min-height:0;font-weight:700;font-size:14px;background:var(--soft);display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none}
+.tl .ph{min-height:0;font-size:13px;color:var(--mute);background:var(--soft)}
+.tl .lane{font-weight:700;font-size:14px;position:sticky;left:0;background:var(--paper);z-index:1}
+.tl .lane small{display:block;font-weight:400;color:var(--mute)}
+.tl .cell{display:flex;flex-direction:column;gap:4px}
+.tl .cell.over{background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.tl .col{color:var(--mute);font-size:13px;text-align:center;align-items:center;justify-content:center;display:flex}
+.ec{font-size:13px;line-height:1.35;border:1px solid var(--line);border-left:4px solid var(--mute);border-radius:6px;padding:4px 6px;background:var(--paper);cursor:grab;text-align:left;min-height:0}
+.tray{display:flex;flex-wrap:wrap;gap:6px;min-height:52px;padding:8px;border:1px dashed var(--line);border-radius:10px;margin-top:10px}
+.tray.over{background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px;margin-top:6px}
+.prow button{padding:4px 10px}
+.qs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}
+/* needs */
+.needs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr));gap:10px}
+.nc{text-align:left;background:var(--paper);border:1px solid var(--line);border-top:5px solid currentColor;border-radius:12px;padding:12px;min-height:110px;display:flex;flex-direction:column;gap:6px}
+.nc[aria-pressed=true]{outline:2px solid currentColor}
+.nc b{color:var(--ink);font-size:16px}
+.nc .n{font-size:28px;font-weight:700;line-height:1;color:var(--ink)}
+.nc small{color:var(--mute);font-size:13px}
+.stk{display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--soft)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:500}
+td button{border:0;background:none;padding:0;min-height:0;text-align:left;font-weight:700;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+details summary{cursor:pointer;color:var(--mute);font-size:14px}
+@media(max-width:600px){.status{margin-left:0;width:100%}.curname{width:auto;flex:1}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 0 2px 5.5em;display:block;position:relative}.stack td::before{content:attr(data-l);color:var(--mute);font-size:13px;position:absolute;left:0;top:4px;width:5em}.needrow{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.drawer{transition:none}}
+.cps{display:grid;gap:12px}
+.cp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--soft)}
+.cp input{font-weight:700}
+.cp textarea{margin-top:6px;min-height:64px}
+.evt td:first-child{min-width:10em}
+.evt .desc{color:var(--mute);font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:28em}
+.evt .nst{display:block;white-space:nowrap;font-size:14px}
+.md{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px;align-items:start}
+.plist{display:flex;flex-direction:column;gap:6px;position:sticky;top:12px}
+.plist button{text-align:left;display:flex;justify-content:space-between;gap:8px;align-items:center;padding:10px 12px}
+.plist button[aria-current=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.plist button.hy{border-style:dashed}
+.plist .c{font-size:13px;opacity:.75;white-space:nowrap}
+.cfb{font-size:14px}
+.cfb span{color:var(--mute)}
+.dtabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-top:12px;overflow-x:auto}
+.dtabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;white-space:nowrap;color:var(--mute);padding:8px 12px}
+.dtabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc);font-weight:700}
+.tl .envrow{background:color-mix(in srgb,var(--acc) 6%,var(--paper))}
+.envi{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px;align-items:center}
+.envi input{font-size:14px;padding:4px 6px;border-color:transparent;background:transparent}
+.envi input:hover,.envi input:focus{border-color:var(--line);background:var(--paper)}
+.envi button,.addenv{min-height:28px;padding:0 8px;font-size:13px;border-color:transparent;background:transparent;color:var(--mute)}
+.ppl{display:grid;gap:10px}
+.tl .gh small{font-weight:400;color:var(--mute);margin-left:6px}
+.tl .corner{cursor:default;color:var(--mute);font-weight:500;position:sticky;left:0;z-index:2}
+.tl .sep{min-height:0;padding:0;background:var(--soft);border-top:2px solid var(--ink)}
+.tl .sep span{position:sticky;left:0;display:inline-block;padding:4px 8px;font-size:13px;font-weight:700;color:var(--mute)}
+.tlopts{padding:4px 16px}
+.optrow{display:grid;grid-template-columns:10em minmax(0,1fr);gap:12px;align-items:center;padding:10px 0}
+.optrow+.optrow{border-top:1px solid var(--line)}
+.ol{font-size:14px;font-weight:700;color:var(--mute)}
+.envtog button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.tree{display:grid;gap:4px}
+.tree .prow{display:flex;gap:6px;align-items:center;margin:0}
+.tree .prow input{flex:1;min-width:6em}
+.mon{width:auto;flex:none}
+.ntrow{display:grid;grid-template-columns:minmax(0,1.2fr) auto minmax(0,1fr) auto;gap:6px;margin-top:8px;align-items:center}
+@media(max-width:600px){.ntrow{grid-template-columns:1fr 1fr}}
+.tree .prow button{padding:4px 10px;min-height:36px;flex:none}
+.tw{width:36px;flex:none;text-align:center;padding:0!important}
+.nw{white-space:nowrap;margin:0}
+@media(max-width:600px){.optrow{grid-template-columns:1fr;gap:6px}.tree .prow{flex-wrap:wrap}}
+.person{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--soft)}
+.person details{margin-top:6px}
+details.ce{margin-top:10px;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.person details textarea{margin-top:6px}
+@media(max-width:760px){.md{grid-template-columns:1fr}.plist{position:static;flex-direction:row;overflow-x:auto}.plist button{flex:none}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="row1">
+    <h1>個案概念化</h1>
+    <div class="fm"><button id="fileBtn" aria-haspopup="true" aria-expanded="false">檔案 ▾</button><div class="menu" id="menu" role="menu" hidden></div></div>
+    <input class="curname" id="curname" aria-label="個案名稱（點一下可以改名）" title="點一下可以改名" placeholder="個案名稱">
+    <span class="status" id="status">讀取中…</span>
+  </div>
+  <nav class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-v="events">主訴與事件</button>
+    <button role="tab" data-v="patterns">模式</button>
+    <button role="tab" data-v="timeline">時間軸</button>
+    <button role="tab" data-v="needs">需求</button>
+    <button role="tab" data-v="env">環境模式</button>
+    <button role="tab" data-v="geno">家系圖</button>
+    <button role="tab" data-v="bio">生理狀態</button>
+    <button role="tab" data-v="res">資源</button>
+  </nav>
+</div>
+<main id="main"><p class="hint">讀取中…</p></main>
+<div class="ovl" id="ovl"></div>
+<aside class="drawer" id="drawer" aria-label="編輯"></aside>
+<script>
+{
+const NEEDS=[["sv","生存與生理","--n1"],["va","價值與權力","--n2"],["so","社會與關係","--n3"],["em","情緒經驗與刺激","--n4"],["au","自控與自由","--n5"],["tr","超越與靈性","--n6"]];
+const NM=Object.fromEntries(NEEDS.map(n=>[n[0],n]));
+const STATES=["滿足","部分滿足","求不得","愛別離","怨憎懟","未確定"];
+const SCOL={"滿足":"#2f7d32","部分滿足":"#b08a1e","求不得":"#c8371e","愛別離":"#8e3b8e","怨憎懟":"#7a5038","未確定":"#9a958e"};
+const TAGS=["典型事件","重大事件","特殊事件","逆事件","極端事件"];
+const CE=[["pre","前置狀況","這次之前發生了什麼、累積了什麼"],["main","事件主體","從開始到結束：怎麼引動、誰在場、各自的反應"],["end","事件收場","後來怎麼收場、誰知道、之後有什麼影響"]];
+const CYC=["省力","費力","無效"];
+const BIO=[["dev","發展"],["sped","特教診斷（含智力）"],["psy","精神疾患"],["care","就醫情形（含用藥）"],["other","其他生理狀態"]];
+const ROWS=[["family","環境模式・家庭"],["school","環境模式・學校"],["res","資源"],["bio","生理狀態"]];
+const rowOf=src=>String(src||"").split(":")[0];
+const MONTHS=["1 月","2 月","3 月","4 月","5 月","6 月","7 月","8 月","9 月","10 月","11 月","12 月","寒假","暑假"];
+const monSel=(cur,attr)=>`<select class="mon" ${attr} aria-label="選月份"><option value="">選月份</option>${MONTHS.map(m=>`<option ${cur===m?"selected":""}>${m}</option>`).join("")}</select>`;
+const Q1="過去需求滿足狀態如何",Q2="這個模式是怎麼形成的";
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=s=>document.querySelector(s);
+
+/* bring any saved case up to the current shape */
+function norm(c){
+  if(!Array.isArray(c.complaints))c.complaints=c.complaint?[{id:uid(),title:"主訴 1",desc:c.complaint}]:[];
+  delete c.complaint;
+  ["periods","collapsed","patterns","events","envChanges","tlHidden"].forEach(k=>{if(!Array.isArray(c[k]))c[k]=[]});
+  if(c.periods.some(p=>!("parent" in p))){
+    const gm={},out=[];
+    c.periods.forEach(p=>{const g=p.group||"";let pid=null;if(g){if(!gm[g]){gm[g]={id:uid(),parent:null,label:g};out.push(gm[g])}pid=gm[g].id}out.push({id:p.id,parent:pid,label:p.label||""})});
+    c.collapsed=c.collapsed.map(n=>gm[n]?gm[n].id:n);c.periods=out;
+  }
+  if(!c.bio||typeof c.bio!=="object")c.bio={};
+  if(c.bio.iq){c.bio.sped=("智力："+c.bio.iq+(c.bio.sped?"\n"+c.bio.sped:""));delete c.bio.iq}
+  if(c.bio.med){c.bio.care=((c.bio.care?c.bio.care+"\n":"")+"用藥："+c.bio.med);delete c.bio.med}
+  if(!Array.isArray(c.ctx))c.ctx=[];
+  if(c.envChanges.length){c.envChanges.forEach(v=>c.ctx.push({id:v.id,src:"family",title:v.text,per:v.per,when:"",desc:"",who:[]}));c.envChanges=[]}
+  ["family","school"].forEach(k=>{if(!c[k]||typeof c[k]!=="object")c[k]={};if(!Array.isArray(c[k].people))c[k].people=[]});
+  if(!Array.isArray(c.resources))c.resources=[{id:uid(),name:"社政",desc:""},{id:uid(),name:"司法",desc:""},{id:uid(),name:"其他",desc:""}];
+  c.patterns.forEach(p=>{p.needs=(p.needs||[]).map(n=>typeof n==="string"?{k:n,s:"未確定"}:n);p.cps=p.cps||[];p.q1=p.q1||"";p.q2=p.q2||""});
+  c.events.forEach(e=>{e.tags=e.tags||[];e.needs=e.needs||[];e.pats=e.pats||[]});
+  return c;
+}
+function sampleCase(){
+  const p=[{id:"g1",parent:null,label:"國小"},{id:"p1",parent:"g1",label:"一年級"},{id:"p2",parent:"g1",label:"三年級"},{id:"p3",parent:"g1",label:"五年級"},{id:"g2",parent:"g1",label:"六年級"},{id:"p4",parent:"g2",label:"9 月"},{id:"p5",parent:"g2",label:"10 月"},{id:"p6",parent:"g2",label:"11 月"}];
+  const cps=[{id:"c1",title:"上課趴著、被點名就離開教室",desc:"導師轉介：上課常趴著不說話，被點名就離開教室。"},{id:"c2",title:"在家被唸就關房門",desc:"家長描述：只要被唸就關房門，一整晚不出來。"}];
+  const pt=[{id:"m1",title:"用退開來保住自己",desc:"在被批評時沉默、離開現場，保住價值感與自控，但關係需求因此落空。",needs:[{k:"va",s:"求不得"},{k:"au",s:"滿足"}],cps:["c1","c2"],hyp:false,q1:"",q2:""},
+            {id:"m2",title:"用討好換取接納",desc:"先猜大人要什麼並照做，換到被接納；自己的想法常被收起來。",needs:[{k:"so",s:"部分滿足"}],cps:[],hyp:true,q1:"",q2:""}];
+  const ev=(title,per,when,desc,tags,needs,pats,c,f,b,env)=>({id:uid(),title,per,when,desc,tags,needs,pats,c,f,b,env});
+  return {id:uid(),name:"範例個案（虛構）",sample:true,complaints:cps,periods:p,collapsed:[],patterns:pt,tlHidden:[],
+    family:{people:[{id:"f1",name:"母親",desc:"40 歲，工廠作業員，輪班。對成績要求高，說話急。",rel:"主要照顧者。回家後常檢查作業，看到錯就大聲數落。"},{id:"f2",name:"父親（已過世）",desc:"小五時因病過世。",rel:"離婚後每月見一次，個案說爸爸「比較不會罵人」。"},{id:"f3",name:"外婆",desc:"住附近，偶爾來幫忙煮飯。",rel:""}],dynamics:"父親過世後只剩母子兩人，母親壓力大，把期待集中在個案的成績上；外婆是母親唯一的支持。"},
+    school:{people:[{id:"s1",name:"原導師",desc:"教學嚴格，重視秩序。",rel:"常在全班面前點名糾正個案。"},{id:"s2",name:"代課老師",desc:"六年級上學期代課一個月。",rel:"會具體稱讚，個案在她的課比較有反應。"}],academic:"國語、數學中下，自然較好。五年級起作業缺交變多。"},
+    resources:[{id:"r1",name:"社政",desc:"學校社工已開案（範例）。"},{id:"r2",name:"司法",desc:""},{id:"r3",name:"其他",desc:""}],
+    ctx:[{id:uid(),src:"family",title:"父母離婚，跟媽媽住",per:"p2",when:"",desc:"",who:["f1","f2"]},{id:uid(),src:"family",title:"爸爸去世",per:"p3",when:"寒假",desc:"因病住院兩個月後過世。",who:["f2"]},
+         {id:uid(),src:"school",title:"原導師請假，換代課老師",per:"p4",when:"",desc:"",who:["s1","s2"]},{id:uid(),src:"school",title:"班上得大隊接力第一名",per:"g2",when:"運動會",desc:"個案跑第三棒。",who:[]},
+         {id:uid(),src:"bio:dev",title:"語言治療",per:"p1",when:"",desc:"幼兒園大班到一年級做過語言治療。",who:[]},{id:uid(),src:"res:r1",title:"社工第一次家訪",per:"p5",when:"",desc:"",who:[]}],
+    bio:{dev:"語言發展稍慢（家長描述）",sped:"",psy:"",care:"",other:""},
+    events:[
+    ev("作業被當全班的面撕掉","p1","","一年級時作業寫錯，導師在全班面前撕掉作業。當天回家沒有說，之後很少主動交作業。",["極端事件"],[{k:"va",s:"求不得"},{k:"so",s:"怨憎懟"}],["m1"],"「我很笨，說出來會被笑」","丟臉、害怕","低頭、不說話","導師當眾處理，同學在場。"),
+    ev("母親罵成績，關進房間","p3","期中考後","考卷 62 分，母親大聲數落半小時，他回房關門，戴耳機。",[],[{k:"va",s:"求不得"},{k:"au",s:"部分滿足"}],["m1"],"說什麼都沒用","生氣、委屈","關門、戴耳機","母親：高控制、高否定；剛失去父親，家中只剩兩人。"),
+    ev("幫同學搬東西被老師稱讚","p4","星期三","主動幫忙搬班級的書，老師說「謝謝你，很可靠」。那天下午沒有趴著。",["逆事件"],[{k:"va",s:"滿足"},{k:"so",s:"滿足"}],["m2"],"原來我也做得到","有點開心","下午有抬頭聽課","新的代課老師，習慣具體稱讚。"),
+    ev("被點名回答，起身離開教室","p5","數學課","被點名回答答不出來，同學笑，他站起來走出教室到走廊。",["特殊事件"],[{k:"va",s:"求不得"},{k:"au",s:"滿足"}],["m1"],"","丟臉","離開教室","原導師回來上課；同學笑。"),
+    ev("分組時沒人要跟他一組","p6","","分組時剩下他一個，他說「我自己一組就好」。",[],[{k:"so",s:"求不得"}],[],"","","說自己一組就好","")
+  ],updated:Date.now()};
+}
+
+let S={cases:[],cur:null,view:"events",ready:false,store:"local",openEv:null,evTab:"basic",pmTab:"p",needSel:"va",stateSel:"",fPat:"",fTag:"",fNeed:"",fCp:"",patSel:null,edOpen:new Set(),newTime:false,openIds:[]};
+let col=null;
+const cur=()=>S.cases.find(c=>c.id===S.cur);
+
+/* ---------- storage ---------- */
+const LK="needcase.v1";
+function setStatus(t,warn){const e=$("#status");e.textContent=t;e.classList.toggle("warn",!!warn)}
+const timers={};
+function save(c){
+  c.updated=Date.now();
+  if(c.sample){c.sample=false;if(c.name==="範例個案（虛構）")c.name="範例個案（虛構，已修改）";}
+  clearTimeout(timers[c.id]);setStatus("儲存中…");
+  timers[c.id]=setTimeout(()=>persist(c),700);
+}
+async function persist(c){
+  if(S.store==="db"&&col){
+    try{await col.doc(c.id).set(JSON.parse(JSON.stringify(c)));setStatus("已儲存到你的帳號（私人）");}
+    catch(e){setStatus("儲存失敗，請稍後再編輯一次",true)}
+  }else{
+    try{localStorage.setItem(LK,JSON.stringify(S.cases.filter(x=>!x.sample)));setStatus("只存在這台瀏覽器",true)}catch(e){setStatus("無法儲存",true)}
+  }
+}
+async function remove(c){
+  S.cases=S.cases.filter(x=>x.id!==c.id);
+  if(S.store==="db"&&col){try{await col.doc(c.id).delete()}catch(e){}}else persist({});
+}
+const OK="needcase.open";
+function saveOpen(){try{localStorage.setItem(OK,JSON.stringify(S.openIds))}catch(e){}}
+function openCase(id){if(!S.openIds.includes(id))S.openIds.push(id);S.cur=id;S.openEv=null;S.openCtx=null;S.patSel=null;saveOpen()}
+function loadLocal(){let a=[];try{a=JSON.parse(localStorage.getItem(LK)||"[]")}catch(e){}return a}
+function boot(list,mode){
+  S.store=mode;S.cases=list.map(norm).sort((a,b)=>(b.updated||0)-(a.updated||0));
+  if(!S.cases.length)S.cases=[sampleCase()];
+  let o=[];try{o=JSON.parse(localStorage.getItem(OK)||"[]")}catch(e){}
+  S.openIds=o.filter(id=>S.cases.some(c=>c.id===id));if(!S.openIds.length)S.openIds=[S.cases[0].id];
+  S.cur=S.openIds[S.openIds.length-1];S.ready=true;
+  setStatus(mode==="db"?"已連上你的帳號（資料私人）":"只存在這台瀏覽器",mode!=="db");
+  route();
+}
+(async()=>{
+  let done=false;
+  const t=setTimeout(()=>{if(!done){done=true;boot(loadLocal(),"local")}},10000);
+  try{
+    const db=await window.claude?.use?.("db");const us=await window.claude?.use?.("user");
+    if(!db||!us)throw 0;
+    const id=await us.id();col=db.collection("data/users/"+id);
+    const snap=await col.get();
+    if(done)return;done=true;clearTimeout(t);
+    boot(snap.docs.map(d=>JSON.parse(JSON.stringify(d.data()))),"db");
+  }catch(e){if(!done){done=true;clearTimeout(t);boot(loadLocal(),"local")}}
+})();
+
+/* ---------- helpers ---------- */
+const kids=(c,pid)=>c.periods.filter(p=>(p.parent||null)===(pid||null));
+const flat=(c,pid=null,d=0,out=[])=>{kids(c,pid).forEach(p=>{out.push({p,d});flat(c,p.id,d+1,out)});return out};
+const subtree=(c,id)=>[id,...kids(c,id).flatMap(k=>subtree(c,k.id))];
+const perIdx=(c,id)=>{const i=flat(c).findIndex(x=>x.p.id===id);return i<0?1e9:i};
+const perPath=(c,id)=>{const a=[];let p=c.periods.find(x=>x.id===id);while(p){a.unshift(p);p=c.periods.find(x=>x.id===p.parent)}return a};
+const perLabel=(c,id)=>perPath(c,id).map(p=>p.label||"未命名").join("・");
+const depthOf=(c,id)=>perPath(c,id).length-1;
+function insertPeriod(c,parent,label){const p={id:uid(),parent:parent||null,label};if(parent){const sub=subtree(c,parent);let at=-1;c.periods.forEach((x,k)=>{if(sub.includes(x.id))at=k});c.periods.splice(at+1,0,p)}else c.periods.push(p);return p}
+function nextMonth(c,parent){const sib=kids(c,parent);const last=sib[sib.length-1];const m=last&&/^(\d+) 月$/.exec(last.label||"");return m?((+m[1])%12+1)+" 月":""}
+const timeBlock=(c,sel,none,attr,id)=>`<select id="${id}" ${attr}>${timeOpts(c,sel,none)}</select>
+  ${S.newTime?`<div class="ntrow"><select id="nt_parent" aria-label="放在哪一段底下">${timeOpts(c,sel?perPath(c,sel).slice(-2,-1)[0]?.id||"":"","（最上層）")}</select>${monSel("",'id="nt_mon"')}<input id="nt_label" placeholder="新的時間名稱" aria-label="新的時間名稱"><button class="pri" id="ntAdd">加入</button></div>`:`<button class="ghost" id="ntOpen" style="padding:4px 0;min-height:32px">＋ 新增時間</button>`}`;
+const timeOpts=(c,sel,none)=>`<option value="">${none}</option>`+flat(c).map(({p,d})=>`<option value="${p.id}" ${sel===p.id?"selected":""}>${"　".repeat(d)}${esc(p.label||"未命名")}</option>`).join("");
+const patTitle=(c,id)=>{const p=c.patterns.find(x=>x.id===id);return p?(p.title||"未命名模式")+(p.hyp?"（假設）":""):""};
+const nstLine=n=>{const m=NM[n.k];return m?`<span class="nst"><span style="color:var(${m[2]})">${esc(m[1])}</span> · <span style="color:${SCOL[n.s]||"inherit"}">${esc(n.s||"未確定")}</span></span>`:""};
+const byTime=(c,a)=>[...a].sort((x,y)=>perIdx(c,x.per)-perIdx(c,y.per));
+const tagLine=e=>e.tags.length?`<br><span class="hint">${esc(e.tags.join("、"))}</span>`:"";
+function needPicker(list,attrOn,attrState){
+  return `<div class="tog">${NEEDS.map(n=>{const on=list.some(x=>x.k===n[0]);return `<button ${attrOn}="${n[0]}" aria-pressed="${on}" style="${on?"":`color:var(${n[2]})`}">${n[1]}</button>`}).join("")}</div>
+  ${list.map(n=>NM[n.k]?`<div class="needrow"><span style="color:var(${NM[n.k][2]});font-weight:500">${NM[n.k][1]}</span><select ${attrState}="${n.k}" aria-label="${NM[n.k][1]}的滿足狀態">${STATES.map(s=>`<option ${n.s===s?"selected":""}>${s}</option>`).join("")}</select></div>`:"").join("")}`;
+}
+
+/* ---------- views ---------- */
+function vEvents(c){
+  const inCp=e=>!S.fCp||e.pats.some(pid=>{const p=c.patterns.find(x=>x.id===pid);return p&&p.cps.includes(S.fCp)});
+  const evs=byTime(c,c.events.filter(e=>inCp(e)&&(!S.fPat||(S.fPat==="none"?!e.pats.length:e.pats.includes(S.fPat)))&&(!S.fTag||e.tags.includes(S.fTag))&&(!S.fNeed||e.needs.some(n=>n.k===S.fNeed))));
+  return `<section class="panel"><div class="bar" style="margin:0 0 4px"><h2>主訴（${c.complaints.length}）</h2><button id="addCp">＋ 新增主訴</button></div>
+  <p class="hint">個案發生的問題；每個主訴裡面是一套沒有被滿足的需求滿足模式。可以在「模式」頁把模式連到主訴。</p>
+  <div class="cps">${c.complaints.map(p=>`<div class="cp" data-cp="${p.id}"><div><input data-cf="title" value="${esc(p.title)}" placeholder="主訴標題" aria-label="主訴標題"><textarea data-cf="desc" placeholder="轉介原因、個案或家長怎麼描述問題">${esc(p.desc)}</textarea></div><button class="ghost danger" data-cdel="1">刪除</button></div>`).join("")||`<div class="empty">還沒有主訴。</div>`}</div></section>
+  <div class="bar"><h2>事件（${evs.length}${evs.length!==c.events.length?" / "+c.events.length:""}）</h2>
+   <div class="filters">
+    ${c.complaints.length?`<select id="fCp" aria-label="依主訴篩選"><option value="">全部主訴</option>${c.complaints.map(p=>`<option value="${p.id}" ${S.fCp===p.id?"selected":""}>${esc(p.title||"未命名主訴")}</option>`).join("")}</select>`:""}
+    <select id="fPat" aria-label="依模式篩選"><option value="">全部模式</option>${c.patterns.map(p=>`<option value="${p.id}" ${S.fPat===p.id?"selected":""}>${esc(p.title||"未命名")}</option>`).join("")}<option value="none" ${S.fPat==="none"?"selected":""}>未歸類的事件</option></select>
+    <select id="fTag" aria-label="依標籤篩選"><option value="">全部標籤</option>${TAGS.map(t=>`<option ${S.fTag===t?"selected":""}>${t}</option>`).join("")}</select>
+    <select id="fNeed" aria-label="依需求篩選"><option value="">全部需求</option>${NEEDS.map(n=>`<option value="${n[0]}" ${S.fNeed===n[0]?"selected":""}>${n[1]}</option>`).join("")}</select>
+   </div>
+   <button class="pri" id="addEv">＋ 新增事件</button></div>
+  ${evs.length?`<div class="panel" style="padding:4px 14px"><table class="stack evt"><thead><tr><th>事件</th><th>時間</th><th>需求 · 狀態</th><th>模式</th><th>描述</th></tr></thead><tbody>${evs.map(e=>`<tr><td data-l="事件"><button data-ev="${e.id}">${esc(e.title||"（未命名事件）")}</button>${tagLine(e)}</td><td data-l="時間">${esc([perLabel(c,e.per),e.when].filter(Boolean).join("　")||"—")}</td><td data-l="需求">${e.needs.map(nstLine).join("")||"—"}</td><td data-l="模式">${esc(e.pats.map(p=>patTitle(c,p)).join("、"))||"<span class='hint'>未歸類</span>"}</td><td data-l="描述"><span class="desc">${esc(e.desc)}</span></td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">${c.events.length?"沒有符合篩選的事件":"還沒有事件。按「新增事件」開始記錄個案發生的事情。"}</div>`}`;
+}
+function evDetailTable(c,evs){
+  if(!evs.length)return `<div class="empty">這裡還沒有事件。在事件裡勾選這個模式，或在時間軸拖進來。</div>`;
+  return `<table class="stack evt"><thead><tr><th>事件</th><th>時間</th><th>需求 · 狀態</th><th>個人（C／F／B）</th><th>環境</th></tr></thead><tbody>${byTime(c,evs).map(e=>`<tr><td data-l="事件"><button data-ev="${e.id}">${esc(e.title||"未命名")}</button>${tagLine(e)}${e.desc?`<br><span class="desc">${esc(e.desc)}</span>`:""}</td><td data-l="時間">${esc([perLabel(c,e.per),e.when].filter(Boolean).join("　")||"—")}</td><td data-l="需求">${e.needs.map(nstLine).join("")||"—"}</td><td data-l="個人" class="cfb">${[["C",e.c],["F",e.f],["B",e.b]].filter(x=>x[1]).map(x=>`<div><span>${x[0]}</span> ${esc(x[1])}</div>`).join("")||"—"}</td><td data-l="環境" class="cfb">${esc(e.env)||"—"}</td></tr>`).join("")}</tbody></table>`;
+}
+function vPatterns(c){
+  if(S.patSel!=="none"&&!c.patterns.some(p=>p.id===S.patSel))S.patSel=c.patterns[0]?.id||"none";
+  const un=c.events.filter(e=>!e.pats.length);
+  const list=`<nav class="plist" aria-label="模式列表">${c.patterns.map(p=>`<button data-psel="${p.id}" class="${p.hyp?"hy":""}" aria-current="${S.patSel===p.id}"><span>${esc(p.title||"未命名模式")}${p.hyp?"（假設）":""}</span><span class="c">${c.events.filter(e=>e.pats.includes(p.id)).length}</span></button>`).join("")}
+   <button data-psel="none" aria-current="${S.patSel==="none"}"><span>未歸類的事件</span><span class="c">${un.length}</span></button>
+   <button id="addPat">＋ 新增模式</button></nav>`;
+  let det;
+  if(S.patSel==="none"){det=`<section class="panel"><h2>未歸類的事件（${un.length}）</h2><p class="hint">還沒有歸入任何模式的事件。點事件名稱可以打開來選模式。</p>${evDetailTable(c,un)}</section>`}
+  else{const p=c.patterns.find(x=>x.id===S.patSel),evs=c.events.filter(e=>e.pats.includes(p.id));
+    det=`<section class="panel" data-pat="${p.id}">
+    <input data-pf="title" value="${esc(p.title)}" placeholder="模式標題" aria-label="模式標題" style="font-weight:700;font-size:19px">
+    <div class="tog" style="margin-top:10px"><button data-ph="1" aria-pressed="${!!p.hyp}">假設</button></div>
+    <label class="f">模式循環（選填，再按一次可取消）</label><div class="tog">${CYC.map(k=>`<button data-pcyc="${k}" aria-pressed="${p.cyc===k}">${k}</button>`).join("")}<button data-pauto="1" aria-pressed="${!!p.auto}">自動化</button></div>
+    <label class="f">說明：用什麼方式滿足哪個需求，代價是什麼</label><textarea data-pf="desc" rows="3">${esc(p.desc)}</textarea>
+    <label class="f">需求與滿足狀態</label>${needPicker(p.needs,"data-pn","data-pns")}
+    ${c.complaints.length?`<label class="f">連到哪個主訴</label><div class="tog">${c.complaints.map(cp=>`<button data-pcp="${cp.id}" aria-pressed="${p.cps.includes(cp.id)}">${esc(cp.title||"未命名主訴")}</button>`).join("")}</div>`:""}
+    <label class="f">${Q1}<span class="hint">（與時間軸頁同步）</span></label><textarea data-pf="q1">${esc(p.q1)}</textarea>
+    <label class="f">${Q2}<span class="hint">（與時間軸頁同步）</span></label><textarea data-pf="q2">${esc(p.q2)}</textarea>
+    <div class="bar"><h2 style="font-size:17px">歸在這個模式的事件（${evs.length}）</h2></div>
+    ${evDetailTable(c,evs)}
+    <div style="text-align:right;margin-top:10px"><button class="ghost danger" data-pdel="1">刪除模式</button></div></section>`}
+  return `<p class="hint" style="margin-top:0">一個模式＝用一種特定的方式去滿足某個需求。選左邊一個模式，看它的說明與所有事件的細節。</p><div class="md">${list}<div>${det}</div></div>`;
+}
+function vTimeline(c){
+  const has=id=>c.events.some(e=>e.per===id)||c.ctx.some(v=>v.per===id);
+  const cols=[];
+  (function walk(pid,anc){kids(c,pid).forEach(n=>{const ch=kids(c,n.id),path=[...anc,n];
+    if(!ch.length)cols.push({k:"leaf",n,path,ids:[n.id],t:path.length-1});
+    else if(c.collapsed.includes(n.id))cols.push({k:"col",n,path,ids:subtree(c,n.id),t:path.length-1});
+    else{if(has(n.id))cols.push({k:"self",n,path,ids:[n.id],t:path.length});walk(n.id,path)}})})(null,[]);
+  const maxD=Math.max(0,...cols.map(x=>x.t));
+  const at=(r,c0,extra="")=>`style="grid-row:${r};grid-column:${c0};${extra}"`;
+  let h=`<div class="gh corner" ${at(`1 / span ${maxD+1}`,1)}>時間 →</div>`;
+  for(let d=0;d<=maxD;d++){let i=0;while(i<cols.length){const x=cols[i];
+    if(d<x.t){const a=x.path[d];let j=i;while(j<cols.length&&cols[j].path[d]===a&&d<cols[j].t)j++;
+      h+=`<div class="gh" data-grp="${a.id}" title="點一下收合" ${at(d+1,`${i+2} / span ${j-i}`)}>▾ ${esc(a.label||"未命名")}</div>`;i=j;continue}
+    if(d===x.t){const rs=`${d+1} / span ${maxD-d+1}`;
+      h+=x.k==="leaf"?`<div class="ph" ${at(rs,i+2)}>${esc(x.n.label||"未命名")}</div>`:x.k==="self"?`<div class="ph" ${at(rs,i+2)}>（整段）</div>`:`<div class="gh" data-grp="${x.n.id}" title="點一下展開" ${at(rs,i+2)}>▸ ${esc(x.n.label||"未命名")}<small>${x.ids.length-1} 段</small></div>`}
+    i++}}
+  let r=maxD+2;
+  const sep=t=>`<div class="sep" ${at(r++,"1 / -1")}><span>${t}</span></div>`;
+  const row=(lab,cls,fn)=>{h+=`<div class="lane ${cls}" ${at(r,1)}>${lab}</div>`+cols.map((x,i)=>fn(x,i)).join("");r++};
+  const ctxRows=ROWS.filter(q=>!c.tlHidden.includes("ctx:"+q[0]));
+  if(ctxRows.length)h+=sep("環境模式・資源・生理狀態");
+  ctxRows.forEach(([k,l])=>row(l,"envrow",(x,i)=>{const items=c.ctx.filter(v=>rowOf(v.src)===k&&x.ids.includes(v.per));
+    if(x.k==="col")return `<div class="col envrow" ${at(r,i+2)} title="${esc(items.map(v=>v.title).join("、"))}">${items.length?items.length+" 項":""}</div>`;
+    return `<div class="cell envrow" data-cell="${x.n.id}|ctx:${k}" ${at(r,i+2)}>${items.map(v=>ctxChip(c,v)).join("")}<button class="addenv" data-ctxadd="${x.n.id}|${k}" aria-label="在這裡新增">＋</button></div>`}));
+  const allLanes=[...c.patterns.map(p=>({id:p.id,title:p.title||"未命名模式",hyp:p.hyp})),{id:"",title:"未歸類的事件"}];
+  const lanes=allLanes.filter(l=>!c.tlHidden.includes(l.id||"none"));
+  const inLane=(e,l)=>l.id?e.pats.includes(l.id):!e.pats.length;
+  if(lanes.length)h+=sep("個人模式");
+  lanes.forEach(l=>row(`${esc(l.title)}${l.hyp?"<small>假設</small>":""}`,"",(x,i)=>{const evs=c.events.filter(e=>inLane(e,l)&&x.ids.includes(e.per));
+    if(x.k==="col")return `<div class="col" ${at(r,i+2)}>${evs.length?evs.length+" 件":""}</div>`;
+    return `<div class="cell" data-cell="${x.n.id}|${l.id}" ${at(r,i+2)}>${evs.map(chip).join("")}</div>`}));
+  const tmpl=`grid-template-columns:150px ${cols.map(x=>x.k==="col"?"128px":x.k==="self"?"130px":"170px").join(" ")}`;
+  const tray=c.events.filter(e=>!e.per||!c.periods.some(p=>p.id===e.per));
+  const shownPats=c.patterns.filter(p=>!c.tlHidden.includes(p.id));
+  const tops=kids(c,null);
+  return `<div class="bar" style="margin-top:0"><h2>時間軸</h2>${c.periods.length?`<button data-fold="1">只看第一層</button><button data-fold="0">全部展開</button>`:""}</div>
+  <p class="hint">點時間的名稱可以收合或展開。把事件拖到格子裡，或在事件裡選時間；只知道是哪一年的事件，可以直接選那一年，會放在「（整段）」欄。</p>
+  <div class="panel tlopts">
+   <div class="optrow"><span class="ol">環境模式・資源・生理</span><div class="tog envtog">${ROWS.map(([k,l])=>`<button data-lane="ctx:${k}" aria-pressed="${!c.tlHidden.includes("ctx:"+k)}">${l.replace("環境模式・","")}</button>`).join("")}</div></div>
+   <div class="optrow"><span class="ol">個人模式</span><div class="tog">${allLanes.map(l=>`<button data-lane="${l.id||"none"}" aria-pressed="${!c.tlHidden.includes(l.id||"none")}">${esc(l.title)}${l.hyp?"（假設）":""}</button>`).join("")}</div></div>
+  </div>
+  ${cols.length?`<div class="scroll" style="margin-top:12px"><div class="tl" style="${tmpl}">${h}</div></div>`:`<div class="empty" style="margin-top:12px">先在下面「編輯時間」新增時間，例如「國小」，再在底下加「一年級」。</div>`}
+  <h2 style="font-size:16px;margin-top:16px">還沒放進時間軸的事件（${tray.length}）</h2>
+  <div class="tray" data-cell="|keep">${tray.map(chip).join("")||`<span class="hint">都放好了</span>`}</div>
+  <details style="margin-top:16px" ${S.edOpen.size||!c.periods.length?"open":""}><summary>編輯時間（共 ${c.periods.length} 段）</summary>
+   <p class="hint">時間可以一層包一層，例如 國小 › 六年級 › 9 月。按「＋下一層」在某段時間底下再細分；▸ 可以展開看底下的段落。</p>
+   <div class="tree">${(function rowsOf(pid,d){return kids(c,pid).map((p,i,arr)=>{const ch=kids(c,p.id),op=S.edOpen.has(p.id);
+     return `<div class="prow" data-per="${p.id}" style="padding-left:${d*22}px">${ch.length?`<button class="ghost tw" data-edt="1" aria-label="${op?"收合":"展開"}">${op?"▾":"▸"}</button>`:`<span class="tw"></span>`}
+     ${d===2?monSel(p.label,'data-mon="1"'):""}<input data-pe="label" value="${esc(p.label)}" placeholder="${d===2?"或自己輸入":"時間名稱"}" aria-label="時間名稱">${ch.length&&!op?`<span class="hint nw">${subtree(c,p.id).length-1} 段</span>`:""}
+     <button data-pch="1" title="在底下加一段">＋下一層</button><button data-pm="-1" ${i?"":"disabled"} aria-label="上移">↑</button><button data-pm="1" ${i<arr.length-1?"":"disabled"} aria-label="下移">↓</button><button class="danger" data-pd="1" aria-label="刪除">刪</button></div>${op?rowsOf(p.id,d+1):""}`}).join("")})(null,0)}</div>
+   <button id="addPer" style="margin-top:8px">＋ 新增最上層的時間</button>
+  </details>
+  <div class="bar"><h2>依模式回看過去</h2></div>
+  ${shownPats.length?`<div class="qs">${shownPats.map(p=>`<section class="panel" data-pat="${p.id}" style="margin:0"><h2 style="font-size:17px">${esc(p.title||"未命名模式")}${p.hyp?"（假設）":""}</h2>
+   <label class="f">${Q1}</label><textarea data-pf="q1">${esc(p.q1)}</textarea>
+   <label class="f">${Q2}</label><textarea data-pf="q2">${esc(p.q2)}</textarea></section>`).join("")}</div>`:`<div class="empty">新增或顯示模式後，這裡會有每個模式的回看問題。</div>`}`;
+  function chip(e){const n=e.needs[0]&&NM[e.needs[0].k];return `<button class="ec" draggable="true" data-drag="${e.id}" data-ev="${e.id}" style="border-left-color:${n?`var(${n[2]})`:"var(--mute)"}">${esc(e.title||"未命名")}${e.tags.length?`<br><span style="color:var(--mute)">${esc(e.tags.join("、"))}</span>`:""}</button>`}
+}
+function vNeeds(c){
+  const sel=NM[S.needSel];
+  const rows=byTime(c,c.events).flatMap(e=>e.needs.filter(n=>n.k===S.needSel&&(!S.stateSel||n.s===S.stateSel)).map(n=>({e,n})));
+  return `<p class="hint" style="margin-top:0">點一個需求，看所有被標上這個需求的事件。</p>
+  <div class="needs">${NEEDS.map(n=>{const all=c.events.flatMap(e=>e.needs.filter(x=>x.k===n[0]));const tot=all.length||1;
+   return `<button class="nc" data-need="${n[0]}" aria-pressed="${S.needSel===n[0]}" style="color:var(${n[2]})"><b>${n[1]}</b><span class="n">${all.length}</span><small>件事件</small>
+   <span class="stk">${STATES.map(s=>{const k=all.filter(x=>x.s===s).length;return k?`<span title="${s} ${k}" style="width:${k/tot*100}%;background:${SCOL[s]}"></span>`:""}).join("")}</span></button>`}).join("")}</div>
+  <section class="panel" style="margin-top:16px"><div class="bar" style="margin:0 0 8px"><h2 style="color:var(${sel[2]})">${sel[1]}</h2>
+   <select id="stateSel" style="width:auto" aria-label="滿足狀態"><option value="">全部滿足狀態</option>${STATES.map(s=>`<option ${S.stateSel===s?"selected":""}>${s}</option>`).join("")}</select></div>
+   ${rows.length?`<table class="stack evt"><thead><tr><th>事件</th><th>狀態</th><th>時間</th><th>模式</th><th>描述</th></tr></thead><tbody>${rows.map(({e,n})=>`<tr><td data-l="事件"><button data-ev="${e.id}">${esc(e.title||"未命名")}</button>${tagLine(e)}</td><td data-l="狀態" style="color:${SCOL[n.s]};white-space:nowrap">${esc(n.s)}</td><td data-l="時間">${esc(perLabel(c,e.per))}</td><td data-l="模式">${esc(e.pats.map(p=>patTitle(c,p)).join("、"))}</td><td data-l="描述"><span class="desc">${esc(e.desc)}</span></td></tr>`).join("")}</tbody></table>`:`<div class="empty">還沒有事件被標上這個需求${S.stateSel?"（"+esc(S.stateSel)+"）":""}。</div>`}
+  </section>`;
+}
+const srcName=(c,src)=>{const [r,k]=String(src).split(":");if(r==="family")return "家庭";if(r==="school")return "學校";if(r==="bio")return (BIO.find(b=>b[0]===k)||["","生理"])[1];if(r==="res")return (c.resources.find(x=>x.id===k)?.name)||"資源";return ""};
+const whoNames=(c,v)=>{const d=rowOf(v.src);return c[d]&&c[d].people?(v.who||[]).map(id=>c[d].people.find(p=>p.id===id)?.name).filter(Boolean):[]};
+function ctxChip(c,v){const sub=["res","bio"].includes(rowOf(v.src))?[srcName(c,v.src)]:whoNames(c,v);return `<button class="ec" draggable="true" data-drag="x:${v.id}" data-ctx="${v.id}" style="border-left-color:var(--acc)">${esc(v.title||"未命名")}${sub.length?`<br><span style="color:var(--mute)">${esc(sub.join("、"))}</span>`:""}</button>`}
+function newCtx(c,src,per){const v={id:uid(),src,title:"",per,when:"",desc:"",who:[]};c.ctx.push(v);save(c);S.openCtx=v.id;render();setTimeout(()=>$("#x_title")?.focus(),50)}
+function ctxList(c,src,label){
+  const list=byTime(c,c.ctx.filter(v=>v.src===src));const ppl=["family","school"].includes(src);
+  return `<div class="bar" style="margin:14px 0 6px"><h3 style="margin:0 auto 0 0;font-size:16px">${label}（${list.length}）</h3><button data-ctxnew="${src}">＋ 新增事件</button></div>
+  ${list.length?`<table class="stack evt"><thead><tr><th>事件</th><th>時間</th>${ppl?"<th>相關的人</th>":""}<th>描述</th></tr></thead><tbody>${list.map(v=>`<tr><td data-l="事件"><button data-ctx="${v.id}">${esc(v.title||"未命名")}</button></td><td data-l="時間">${esc([perLabel(c,v.per),v.when].filter(Boolean).join("　")||"—")}</td>${ppl?`<td data-l="相關的人">${esc(whoNames(c,v).join("、"))||"—"}</td>`:""}<td data-l="描述"><span class="desc">${esc(v.desc)}</span></td></tr>`).join("")}</tbody></table>`:`<p class="hint">還沒有事件。有填時間段的事件會出現在時間軸上。</p>`}`;
+}
+function people(c,d,noun){
+  return `<div class="ppl">${c[d].people.map(p=>`<div class="person" data-person="${p.id}" data-dom="${d}">
+   <div style="display:flex;gap:8px"><input data-pp="name" value="${esc(p.name)}" placeholder="稱謂或名字" aria-label="${noun}稱謂" style="font-weight:700"><button class="ghost danger" data-pdelp="1">刪除</button></div>
+   <textarea data-pp="desc" rows="2" placeholder="這個人的描述" aria-label="描述" style="margin-top:6px">${esc(p.desc)}</textarea>
+   <details><summary>與個案的互動關係${p.rel?"（已填）":""}</summary><textarea data-pp="rel" rows="3" aria-label="與個案的互動關係">${esc(p.rel)}</textarea></details></div>`).join("")||`<p class="hint">還沒有${noun}。</p>`}</div>
+   <button data-padd="${d}" style="margin-top:8px">＋ 新增${noun}</button>`;
+}
+function vEnv(c){
+  return `<section class="panel"><h2>家庭</h2><p class="hint">每位家人一欄；與個案的互動關係可以展開再填，不是每個人都跟個案有很多互動。</p>
+  ${people(c,"family","家人")}
+  <label class="f" for="fam_dyn" style="color:var(--ink);font-weight:700;font-size:16px">家庭動力</label><textarea id="fam_dyn" data-domf="family|dynamics" rows="4">${esc(c.family.dynamics)}</textarea>
+  ${ctxList(c,"family","家庭中的重要事件")}</section>
+  <section class="panel"><h2>學校</h2><p class="hint">老師、同學、輔導人員等，每人一欄。</p>
+  ${people(c,"school","人員")}
+  <label class="f" for="sch_ac" style="color:var(--ink);font-weight:700;font-size:16px">學業表現</label><textarea id="sch_ac" data-domf="school|academic" rows="4">${esc(c.school.academic)}</textarea>
+  ${ctxList(c,"school","學校中的重要事件")}</section>`;
+}
+function vRes(c){
+  return `<div class="bar" style="margin-top:0"><h2>資源</h2><button id="addRs">＋ 新增資源類別</button></div><p class="hint">類別名稱可以直接修改。有填時間段的事件會出現在時間軸的「資源」列。</p>
+  ${c.resources.map(r=>`<section class="panel" data-rs="${r.id}"><div style="display:flex;gap:8px"><input data-rf="name" value="${esc(r.name)}" placeholder="類別名稱" aria-label="資源類別名稱" style="font-weight:700;font-size:17px"><button class="ghost danger" data-rsdel="1">刪除</button></div>
+  <textarea data-rf="desc" rows="3" placeholder="目前的狀況：誰在協助、提供什麼" aria-label="說明" style="margin-top:8px">${esc(r.desc)}</textarea>
+  ${ctxList(c,"res:"+r.id,"事件")}</section>`).join("")||`<div class="empty">還沒有資源類別。</div>`}`;
+}
+function vBio(c){
+  return `<h2>生理狀態</h2><p class="hint">個人條件中與生理有關的部分。先寫簡要描述，再在下面加相關的事件；有填時間段的會出現在時間軸。</p>
+  ${BIO.map(([k,l])=>`<section class="panel"><label class="f" for="bio_${k}" style="margin-top:0;color:var(--ink);font-weight:700;font-size:18px">${l}</label><textarea id="bio_${k}" data-bio="${k}" rows="3" placeholder="簡要描述">${esc(c.bio[k])}</textarea>${ctxList(c,"bio:"+k,"相關事件")}</section>`).join("")}`;
+}
+
+/* ---------- event drawer ---------- */
+function ctxDrawer(c,v){
+  const d=$("#drawer");d.classList.add("on");$("#ovl").classList.add("on");
+  const r=rowOf(v.src),ppl=c[r]&&c[r].people;
+  const srcs=[["family","環境模式・家庭"],["school","環境模式・學校"],...BIO.map(b=>["bio:"+b[0],"生理・"+b[1]]),...c.resources.map(x=>["res:"+x.id,"資源・"+(x.name||"未命名")])];
+  d.innerHTML=`<div class="dhead"><h2>${esc(v.title||"事件")}</h2><button class="ghost danger" id="delCtx">刪除</button><button class="pri" id="closeEv">完成</button></div>
+  <label class="f" for="x_title">標題</label><input id="x_title" data-xf="title" value="${esc(v.title)}" placeholder="一句話說這件事">
+  <label class="f" for="x_src">分類</label><select id="x_src" data-xf="src">${srcs.map(([k,l])=>`<option value="${k}" ${v.src===k?"selected":""}>${esc(l)}</option>`).join("")}</select>
+  <div style="display:grid;grid-template-columns:${S.newTime?"minmax(0,1fr)":"minmax(0,1fr) minmax(0,1fr)"};gap:8px">
+   <div><label class="f" for="x_per">時間</label>${timeBlock(c,v.per,"（不放進時間軸）",'data-xf="per"',"x_per")}</div>
+   <div><label class="f" for="x_when">更細的時間（選填）</label><input id="x_when" data-xf="when" value="${esc(v.when)}"></div></div>
+  <label class="f" for="x_desc">描述</label><textarea id="x_desc" data-xf="desc" rows="7">${esc(v.desc)}</textarea>
+  ${ppl?`<label class="f">相關的${r==="family"?"家人":"人"}</label><div class="tog">${ppl.map(p=>`<button data-who="${p.id}" aria-pressed="${(v.who||[]).includes(p.id)}">${esc(p.name||"未命名")}</button>`).join("")||`<span class="hint">先在「環境模式」頁新增人員。</span>`}</div>`:""}`;
+}
+function drawer(){
+  const c=cur(),d=$("#drawer");
+  if(S.openCtx){const v=c&&c.ctx.find(x=>x.id===S.openCtx);if(v){ctxDrawer(c,v);return}S.openCtx=null}
+  const e=c&&c.events.find(x=>x.id===S.openEv);
+  if(!e){if(!String(S.openEv||"").startsWith("__")){d.classList.remove("on");$("#ovl").classList.remove("on")}return}
+  d.classList.add("on");$("#ovl").classList.add("on");
+  const T=S.evTab;
+  let body;
+  if(T==="basic")body=`
+  <label class="f" for="e_title">標題</label><input id="e_title" data-ef="title" value="${esc(e.title)}" placeholder="一句話說這件事">
+  <div style="display:grid;grid-template-columns:${S.newTime?"minmax(0,1fr)":"minmax(0,1fr) minmax(0,1fr)"};gap:8px">
+   <div><label class="f" for="e_per">時間</label>${timeBlock(c,e.per,"（還沒放進時間軸）",'data-ef="per"',"e_per")}</div>
+   <div><label class="f" for="e_when">更細的時間（選填）</label><input id="e_when" data-ef="when" value="${esc(e.when)}" placeholder="例如 期中考後、星期三"></div></div>
+  <label class="f" for="e_desc">描述</label><textarea id="e_desc" data-ef="desc" rows="8" placeholder="發生了什麼，簡單寫就好">${esc(e.desc)}</textarea>
+  <details class="ce" ${S.ceOpen||CE.some(([k])=>e[k])?"open":""}><summary>完整事件（選填）：前置狀況、事件主體、事件收場${CE.filter(([k])=>e[k]).length?`<span class="hint">　已填 ${CE.filter(([k])=>e[k]).map(x=>x[1]).join("、")}</span>`:""}</summary>
+  ${CE.map(([k,l,ph])=>`<label class="f" for="e_${k}">${l}</label><textarea id="e_${k}" data-ef="${k}" rows="3" placeholder="${ph}">${esc(e[k]||"")}</textarea>`).join("")}</details>
+  <label class="f">標籤（可不選）</label><div class="tog">${TAGS.map(t=>`<button data-tag="${t}" aria-pressed="${e.tags.includes(t)}">${t}</button>`).join("")}</div>
+  <label class="f">歸入的個人模式</label><div class="tog">${c.patterns.map(p=>`<button data-ep="${p.id}" aria-pressed="${e.pats.includes(p.id)}">${esc(p.title||"未命名")}${p.hyp?"（假設）":""}</button>`).join("")}<button id="evNewPat">＋ 新模式</button></div>`;
+  else if(T==="need")body=`<p class="hint" style="margin-top:14px">這個事件牽動了哪些需求？每個需求各選一個滿足狀態。都可以不選。</p>${needPicker(e.needs,"data-en","data-ns")}`;
+  else body=`<div class="seg" role="group" aria-label="切換視角"><button data-vt="p" aria-pressed="${S.pmTab==="p"}">個人模式</button><button data-vt="e" aria-pressed="${S.pmTab==="e"}">環境模式</button></div>
+  <div class="box">${S.pmTab==="p"?`
+   <label class="f" for="e_c">想法（C）</label><textarea id="e_c" data-ef="c" rows="3">${esc(e.c)}</textarea>
+   <label class="f" for="e_f">感受（F）</label><textarea id="e_f" data-ef="f" rows="3">${esc(e.f)}</textarea>
+   <label class="f" for="e_b">行為（B）</label><textarea id="e_b" data-ef="b" rows="3">${esc(e.b)}</textarea>`:`
+   <label class="f" for="e_env">這個事件中環境的細節</label><textarea id="e_env" data-ef="env" rows="8" placeholder="在場的人、他們的反應與習慣的方式（EP）、規則、資源與限制">${esc(e.env)}</textarea>`}</div>`;
+  d.innerHTML=`<div class="dhead"><h2>${esc(e.title||"事件")}</h2><button class="ghost danger" id="delEv">刪除</button><button class="pri" id="closeEv">完成</button></div>
+  <div class="dtabs" role="tablist">${[["basic","事件"],["need",`需求與滿足狀態${e.needs.length?"（"+e.needs.length+"）":""}`],["pm","個人與環境模式"]].map(([k,l])=>`<button role="tab" data-dt="${k}" aria-selected="${T===k}">${l}</button>`).join("")}</div>${body}`;
+}
+
+/* ---------- Word export (minimal .docx, stored zip) ---------- */
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+function zip(files){
+  const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+  const u16=n=>[n&255,(n>>8)&255],u32=n=>[n&255,(n>>8)&255,(n>>16)&255,(n>>>24)&255];
+  files.forEach(([name,str])=>{const nm=enc.encode(name),d=typeof str==="string"?enc.encode(str):str,cr=crc32(d);
+    const h=new Uint8Array([0x50,0x4b,3,4,...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(cr),...u32(d.length),...u32(d.length),...u16(nm.length),...u16(0)]);
+    parts.push(h,nm,d);
+    cen.push(new Uint8Array([0x50,0x4b,1,2,...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(cr),...u32(d.length),...u32(d.length),...u16(nm.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off)]),nm);
+    off+=h.length+nm.length+d.length});
+  const cl=cen.reduce((a,b)=>a+b.length,0);
+  const end=new Uint8Array([0x50,0x4b,5,6,...u16(0),...u16(0),...u16(files.length),...u16(files.length),...u32(cl),...u32(off),...u16(0)]);
+  return new Blob([...parts,...cen,end]);
+}
+const xe=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"");
+const run=(t,o={})=>String(t??"").split("\n").map((ln,i)=>`${i?"<w:r><w:br/></w:r>":""}<w:r>${o.b||o.c?`<w:rPr>${o.b?"<w:b/>":""}${o.c?`<w:color w:val="${o.c}"/>`:""}</w:rPr>`:""}<w:t xml:space="preserve">${xe(ln)}</w:t></w:r>`).join("");
+const W={
+  h:(t,l)=>`<w:p><w:pPr><w:pStyle w:val="${l===0?"Title":"Heading"+l}"/></w:pPr>${run(t)}</w:p>`,
+  p:(t,o)=>`<w:p>${run(t,o)}</w:p>`,
+  kv:(k,v)=>v?`<w:p>${run(k+"：",{b:1})}${run(v)}</w:p>`:"",
+  li:t=>`<w:p><w:pPr><w:ind w:left="360" w:hanging="240"/></w:pPr>${run("• "+t)}</w:p>`,
+  mute:t=>`<w:p>${run(t,{c:"777777"})}</w:p>`,
+  table:(head,rows)=>{const cell=(t,b)=>`<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/></w:tcPr><w:p>${run(t,{b})}</w:p></w:tc>`;
+    const bd=["top","left","bottom","right","insideH","insideV"].map(k=>`<w:${k} w:val="single" w:sz="4" w:color="BBBBBB"/>`).join("");
+    return `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>${bd}</w:tblBorders><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr>
+    <w:tr>${head.map(h=>cell(h,1)).join("")}</w:tr>${rows.map(r=>`<w:tr>${r.map(x=>cell(x)).join("")}</w:tr>`).join("")}</w:tbl><w:p/>`}
+};
+function buildDocx(c,ks,img){
+  const out=[],P=x=>out.push(x);
+  const tm=x=>[perLabel(c,x.per),x.when].filter(Boolean).join(" ");
+  const nstr=ns=>ns.map(n=>NM[n.k]?NM[n.k][1]+"："+(n.s||"未確定"):"").filter(Boolean).join("、");
+  const pats=e=>e.pats.map(p=>patTitle(c,p)).join("、");
+  const ctxRows=src=>byTime(c,c.ctx.filter(v=>v.src===src));
+  const ctxTable=(list,ppl)=>list.length?W.table(["事件","時間",...(ppl?["相關的人"]:[]),"描述"],list.map(v=>[v.title||"未命名",tm(v)||"—",...(ppl?[whoNames(c,v).join("、")||"—"]:[]),v.desc||""])):W.mute("（沒有事件）");
+  P(W.h(c.name||"未命名個案",0));P(W.mute("個案概念化　匯出日期："+new Date().toLocaleDateString("zh-TW")));
+  if(ks.includes("cp")){P(W.h("主訴",1));c.complaints.length?c.complaints.forEach(x=>{P(W.h(x.title||"未命名主訴",3));if(x.desc)P(W.p(x.desc))}):P(W.mute("（沒有主訴）"))}
+  if(ks.includes("events")){P(W.h("事件",1));const evs=byTime(c,c.events);
+    if(!evs.length)P(W.mute("（沒有事件）"));
+    else{P(W.table(["事件","時間","需求與滿足狀態","模式"],evs.map(e=>[e.title||"未命名",tm(e)||"—",nstr(e.needs)||"—",pats(e)||"未歸類"])));
+      evs.forEach(e=>{P(W.h(e.title||"未命名事件",3));P(W.kv("時間",tm(e)));P(W.kv("標籤",e.tags.join("、")));P(W.kv("需求與滿足狀態",nstr(e.needs)));P(W.kv("模式",pats(e)));P(W.kv("描述",e.desc));CE.forEach(([k,l])=>P(W.kv(l,e[k])));P(W.kv("想法（C）",e.c));P(W.kv("感受（F）",e.f));P(W.kv("行為（B）",e.b));P(W.kv("環境",e.env))})}}
+  if(ks.includes("patterns")){P(W.h("模式",1));
+    c.patterns.forEach(p=>{const evs=byTime(c,c.events.filter(e=>e.pats.includes(p.id)));P(W.h((p.title||"未命名模式")+(p.hyp?"（假設）":""),2));
+      P(W.kv("說明",p.desc));P(W.kv("模式循環",[p.cyc,p.auto?"自動化":""].filter(Boolean).join("、")));P(W.kv("需求與滿足狀態",nstr(p.needs)));P(W.kv("主訴",p.cps.map(id=>c.complaints.find(x=>x.id===id)?.title).filter(Boolean).join("、")));
+      P(W.kv(Q1,p.q1));P(W.kv(Q2,p.q2));P(W.p("事件（"+evs.length+"）",{b:1}));evs.forEach(e=>P(W.li((tm(e)?tm(e)+"　":"")+(e.title||"未命名"))))});
+    const un=c.events.filter(e=>!e.pats.length);if(un.length){P(W.h("未歸類的事件",2));un.forEach(e=>P(W.li((tm(e)?tm(e)+"　":"")+(e.title||"未命名"))))}
+    if(!c.patterns.length&&!un.length)P(W.mute("（沒有模式）"))}
+  if(ks.includes("timeline")){P(W.h("時間軸",1));
+    const lab=v=>{const r=rowOf(v.src);return r==="family"?"家庭":r==="school"?"學校":r==="res"?"資源・"+srcName(c,v.src):r==="bio"?"生理・"+srcName(c,v.src):""};
+    let any=false;flat(c).forEach(({p,d})=>{const ce=c.ctx.filter(v=>v.per===p.id),ev=c.events.filter(e=>e.per===p.id);
+      const hasBelow=subtree(c,p.id).some(id=>c.ctx.some(v=>v.per===id)||c.events.some(e=>e.per===id));if(!hasBelow)return;any=true;
+      P(W.h(perLabel(c,p.id),Math.min(d+2,3)));ce.forEach(v=>P(W.li("【"+lab(v)+"】"+(v.title||"未命名")+(v.when?"（"+v.when+"）":""))));ev.forEach(e=>P(W.li("【"+(pats(e)||"未歸類")+"】"+(e.title||"未命名")+(e.when?"（"+e.when+"）":""))))});
+    if(!any)P(W.mute("（時間軸上還沒有事件）"))}
+  if(ks.includes("needs")){P(W.h("需求",1));NEEDS.forEach(n=>{const rows=byTime(c,c.events).flatMap(e=>e.needs.filter(x=>x.k===n[0]).map(x=>[e.title||"未命名",x.s||"未確定",tm(e)||"—",pats(e)||"未歸類"]));
+    P(W.h(n[1]+"（"+rows.length+"）",2));if(rows.length)P(W.table(["事件","滿足狀態","時間","模式"],rows))})}
+  if(ks.includes("geno")){P(W.h("家系圖",1));
+    if(img){let w=Math.min(5760000,Math.round(img.W*9525)),h=Math.round(w*img.H/img.W);const mx=7900000;if(h>mx){w=Math.round(w*mx/h);h=mx}
+      P(`<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${w}" cy="${h}"/><wp:docPr id="1" name="家系圖"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="1" name="genogram.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${w}" cy="${h}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`)}
+    else P(W.mute("（還沒有畫家系圖）"))}
+  if(ks.includes("env")){P(W.h("環境模式",1));
+    [["family","家庭","家庭動力","dynamics"],["school","學校","學業表現","academic"]].forEach(([d,l,f,k])=>{P(W.h(l,2));
+      c[d].people.forEach(p=>{P(W.p(p.name||"未命名",{b:1}));if(p.desc)P(W.p(p.desc));P(W.kv("與個案的互動關係",p.rel))});
+      P(W.kv(f,c[d][k]));P(W.p(l+"中的重要事件",{b:1}));P(ctxTable(ctxRows(d),true))})}
+  if(ks.includes("bio")){P(W.h("生理狀態",1));BIO.forEach(([k,l])=>{const list=ctxRows("bio:"+k);if(!c.bio[k]&&!list.length)return;P(W.h(l,2));if(c.bio[k])P(W.p(c.bio[k]));if(list.length)P(ctxTable(list,false))})}
+  if(ks.includes("res")){P(W.h("資源",1));c.resources.forEach(r=>{const list=ctxRows("res:"+r.id);P(W.h(r.name||"未命名",2));if(r.desc)P(W.p(r.desc));if(list.length)P(ctxTable(list,false))})}
+  const NS='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"';
+  const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS}><w:body>${out.join("")}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1300" w:right="1200" w:bottom="1300" w:left="1200" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const st=(id,name,sz,extra="")=>`<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="${sz*8}" w:after="120"/>${extra}</w:pPr><w:rPr><w:b/><w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr></w:style>`;
+  const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Microsoft JhengHei" w:cs="Calibri"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:eastAsia="zh-TW"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="80" w:line="320" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
+  <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>${st("Title","Title",40)}${st("Heading1","heading 1",32,'<w:outlineLvl w:val="0"/>')}${st("Heading2","heading 2",28,'<w:outlineLvl w:val="1"/>')}${st("Heading3","heading 3",24,'<w:outlineLvl w:val="2"/>')}</w:styles>`;
+  return zip([
+    ["[Content_Types].xml",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`],
+    ["_rels/.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`],
+    ["word/_rels/document.xml.rels",`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${img?'<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/genogram.png"/>':""}</Relationships>`],
+    ["word/document.xml",doc],["word/styles.xml",styles],...(img?[["word/media/genogram.png",img.bytes]]:[])]);
+}
+
+/* ---------- render ---------- */
+function route(){const h=location.hash.slice(1);if(["events","patterns","timeline","needs","env","geno","bio","res"].includes(h))S.view=h;render()}
+function render(){
+  if(!S.ready)return;
+  const c=cur();
+  const cn=$("#curname");cn.hidden=!c;if(c&&document.activeElement!==cn)cn.value=c.name||"";
+  document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===S.view));
+  if(!c){geno(null);$("#main").innerHTML=`<div class="empty" style="margin-top:20px">目前沒有開啟的個案。<div style="display:flex;gap:8px;justify-content:center;margin-top:12px;flex-wrap:wrap"><button class="pri" data-fa="new">新增個案</button><button data-fa="open">開啟舊個案</button></div></div>`;drawer();return}
+  const note=c.sample?`<p class="sample">這是虛構的範例個案，方便你看各功能的樣子；一編輯就會存成你的個案，也可以在「檔案 › 刪除這個個案」刪除。</p>`:"";
+  geno(c);if(S.view==="geno"){drawer();return}
+  $("#main").innerHTML=note+({events:vEvents,patterns:vPatterns,timeline:vTimeline,needs:vNeeds,env:vEnv,bio:vBio,res:vRes}[S.view])(c);
+  drawer();
+}
+function focusPer(id){const d=main.querySelector("details");if(d)d.open=true;main.querySelector(`[data-per="${id}"] input`)?.focus()}
+let ptrDown=false,pend=false;
+addEventListener("pointerdown",()=>{ptrDown=true},true);
+addEventListener("pointerup",()=>{setTimeout(()=>{ptrDown=false;if(pend){pend=false;const ae=document.activeElement,pid=ae&&ae.closest&&ae.closest("[data-per]")?.dataset.per;keepDetails(render);if(pid)main.querySelector(`[data-per="${pid}"] input`)?.focus()}},0)},true);
+function softRender(){if(ptrDown)pend=true;else keepDetails(render)}
+function keepDetails(fn){const o=main.querySelector("details")?.open;fn();const d=main.querySelector("details");if(d&&o)d.open=true}
+
+/* ---------- events ---------- */
+const main=$("#main"),dr=$("#drawer");
+addEventListener("hashchange",route);
+$("#tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(b)location.hash=b.dataset.v});
+$("#curname").addEventListener("input",e=>{const c=cur();if(!c)return;c.name=e.target.value;save(c);gpost({type:"genogram-title",title:c.name})});
+/* ---------- 家系圖 (genogram.html in an iframe, saved into c.genogram) ---------- */
+let gwrap=null,gframe=null,gReady=false,gCase=null;const gWait={};
+function gpost(m){if(gReady&&gframe)gframe.contentWindow.postMessage(m,"*")}
+function gload(c){gCase=c?c.id:null;if(c)gpost({type:"genogram-load",chart:c.genogram||null,title:c.name||"家系圖"})}
+function gplace(){if(gwrap)gwrap.style.top=Math.max(0,document.querySelector(".top").getBoundingClientRect().bottom)+"px"}
+function gmake(){if(gwrap)return;gwrap=document.createElement("div");gwrap.id="genowrap";gwrap.hidden=true;
+  gframe=document.createElement("iframe");gframe.title="家系圖";gframe.src="genogram.html";gwrap.appendChild(gframe);document.body.appendChild(gwrap)}
+function geno(c){const on=!!c&&S.view==="geno";document.body.classList.toggle("geno",on);
+  if(on){gmake();if(gReady&&gCase!==c.id)gload(c);const was=gwrap.hidden;gwrap.hidden=false;gplace();if(was)gpost({type:"genogram-fit"})}
+  else if(gwrap)gwrap.hidden=true}
+addEventListener("resize",gplace);
+addEventListener("message",e=>{if(!gframe||e.source!==gframe.contentWindow)return;const d=e.data||{};
+  if(d.type==="genogram-ready"){gReady=true;gload(cur())}
+  else if(d.type==="genogram-save"){const c=cur();if(c&&c.id===gCase){c.genogram=d.chart;save(c)}}
+  else if(d.type==="genogram-download")dl(d.filename,d.data);
+  else if(d.type==="genogram-png"&&gWait[d.id]){gWait[d.id](d);delete gWait[d.id]}});
+async function genoPng(){const c=cur();if(!c||!c.genogram||!(c.genogram.people||[]).length)return null;
+  gmake();
+  if(!gReady)await new Promise(r=>{const t0=Date.now(),iv=setInterval(()=>{if(gReady||Date.now()-t0>8000){clearInterval(iv);r()}},100)});
+  if(!gReady)return null;if(gCase!==c.id)gload(c);
+  const id=uid();const d=await new Promise(r=>{gWait[id]=r;gpost({type:"genogram-png",id});setTimeout(()=>{if(gWait[id]){delete gWait[id];r(null)}},8000)});
+  if(!d||d.none||!d.data)return null;return {bytes:new Uint8Array(await d.data.arrayBuffer()),W:d.W,H:d.H}}
+$("#curname").addEventListener("keydown",e=>{if(e.key==="Enter")e.target.blur()});
+/* ---------- file menu ---------- */
+const menu=$("#menu"),fileBtn=$("#fileBtn");
+function showMenu(on){menu.hidden=!on;fileBtn.setAttribute("aria-expanded",on);if(on){const c=cur();
+  menu.innerHTML=`<button data-fa="new">新增個案</button><button data-fa="open">開啟舊個案…</button><button data-fa="import">從備份檔開啟（.json）…</button>
+  <hr><button data-fa="export" ${c?"":"disabled"}>匯出成 Word…</button><button data-fa="backup" ${c?"":"disabled"}>存成備份檔（.json）</button><button data-fa="close" ${c?"":"disabled"}>關閉這個個案</button><button data-fa="settings" ${c?"":"disabled"} style="color:var(--acc)">刪除這個個案…</button>
+  ${S.openIds.length?`<hr><div class="mh">已開啟的個案</div>${S.openIds.map(id=>{const x=S.cases.find(k=>k.id===id);return x?`<button data-fa="sw" data-id="${id}" class="${id===S.cur?"on":""}"><span>${esc(x.name||"未命名個案")}</span><span>${id===S.cur?"✓":""}</span></button>`:""}).join("")}`:""}`}}
+fileBtn.addEventListener("click",e=>{e.stopPropagation();if(S.ready)showMenu(menu.hidden)});
+document.addEventListener("click",e=>{if(!menu.hidden&&!menu.contains(e.target)&&e.target!==fileBtn)showMenu(false)});
+addEventListener("keydown",e=>{if(e.key==="Escape"&&!menu.hidden)showMenu(false)});
+const picker=document.createElement("input");picker.type="file";picker.accept=".json,application/json";picker.hidden=true;document.body.appendChild(picker);
+picker.addEventListener("change",async()=>{const f=picker.files[0];picker.value="";if(!f)return;
+  try{const o=JSON.parse(await f.text());if(!Array.isArray(o.events))throw 0;o.id=uid();o.sample=false;o.name=o.name||"還原的個案";norm(o);S.cases.unshift(o);openCase(o.id);save(o);render()}
+  catch(_){setStatus("這個檔案不是個案備份檔",true)}});
+async function dl(filename,data){
+  const d=await window.claude?.use?.("downloads");
+  if(!d){try{const b=data instanceof Blob?data:new Blob([data],{type:"application/octet-stream"});const u=URL.createObjectURL(b);const a=document.createElement("a");a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return true}catch(e){setStatus("下載失敗",true);return false}}
+  try{await d.save({filename,data});return true}catch(e){setStatus(e&&e.code==="declined"?"已取消下載":"下載失敗",true);return false}}
+async function fileAction(b){
+  const a=b.dataset.fa;if(!a)return false;showMenu(false);const c=cur();
+  if(a==="new"){const n=norm({id:uid(),name:"新個案 "+(S.cases.length+1)});n.complaints=[{id:uid(),title:"主訴 1",desc:""}];S.cases.unshift(n);openCase(n.id);save(n);location.hash="events";render();$("#curname").select()}
+  else if(a==="open"){S.openEv="__open";openDrawer()}
+  else if(a==="import")picker.click();
+  else if(a==="sw"){openCase(b.dataset.id);closeDr()}
+  else if(a==="close"&&c){S.openIds=S.openIds.filter(x=>x!==c.id);S.cur=S.openIds[S.openIds.length-1]||null;saveOpen();closeDr()}
+  else if(a==="settings"&&c){S.openEv="__case";caseDrawer()}
+  else if(a==="backup"&&c){await dl((c.name||"個案")+"_備份.json",JSON.stringify(c,null,1))}
+  else if(a==="export"&&c){S.openEv="__export";exportDrawer()}
+  return true}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-fa]");if(b&&!dr.contains(b)){e.stopPropagation();fileAction(b)}});
+function openDrawer(){
+  const d=$("#drawer");d.classList.add("on");$("#ovl").classList.add("on");
+  const q=(S.oq||"").trim();const list=S.cases.filter(x=>!q||(x.name||"").includes(q));
+  d.innerHTML=`<div class="dhead"><h2>開啟舊個案</h2><button class="pri" id="closeEv">關閉</button></div>
+  <label class="f" for="oq">搜尋個案名稱</label><input id="oq" value="${esc(S.oq||"")}" placeholder="輸入名稱">
+  <div class="olist">${list.map(x=>`<button data-fa="sw" data-id="${x.id}"><span>${esc(x.name||"未命名個案")}${S.openIds.includes(x.id)?"（已開啟）":""}</span><small>${x.updated?new Date(x.updated).toLocaleDateString("zh-TW"):""}</small></button>`).join("")||`<p class="hint">找不到符合的個案。</p>`}</div>`;
+}
+const EXP=[["cp","主訴"],["events","事件（含個人與環境模式）"],["patterns","模式（含回看過去）"],["timeline","時間軸（依時間列出所有事件）"],["needs","需求"],["env","環境模式（家庭、學校）"],["geno","家系圖（圖片）"],["bio","生理狀態"],["res","資源"]];
+function exportDrawer(){
+  const d=$("#drawer");d.classList.add("on");$("#ovl").classList.add("on");
+  d.innerHTML=`<div class="dhead"><h2>匯出成 Word</h2><button class="ghost" id="closeEv">取消</button></div>
+  <p class="hint" style="margin-top:12px">勾選要放進 Word 檔的頁面，會照下面的順序排列。</p>
+  ${EXP.map(([k,l])=>`<label class="chk"><input type="checkbox" data-exp="${k}" checked> ${l}</label>`).join("")}
+  <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button class="pri" id="doExport">匯出 .docx</button><span class="hint" id="expmsg"></span></div>`;
+}
+const closeDr=()=>{S.openEv=null;S.openCtx=null;S.newTime=false;$("#drawer").classList.remove("on");$("#ovl").classList.remove("on");render()};
+$("#ovl").addEventListener("click",closeDr);
+addEventListener("keydown",e=>{if(e.key==="Escape"&&menu.hidden&&(S.openEv||S.openCtx))closeDr()});
+
+function caseDrawer(){
+  const c=cur(),d=$("#drawer");d.classList.add("on");$("#ovl").classList.add("on");
+  d.innerHTML=`<div class="dhead"><h2>刪除個案</h2><button class="ghost" id="closeEv">取消</button></div>
+  <p style="margin-top:16px">要刪除「${esc(c.name||"未命名個案")}」嗎？刪除後無法復原。</p>
+  <p class="hint">如果之後可能還會用到，可以先從「檔案 › 存成備份檔」留一份。</p>
+  <button class="danger" id="delCase" style="margin-top:8px">刪除這個個案</button>`;
+}
+
+main.addEventListener("input",e=>{
+  const c=cur(),t=e.target;if(!c)return;
+  if(t.dataset.bio){c.bio[t.dataset.bio]=t.value;save(c);return}
+  const pn=t.closest("[data-person]");
+  if(pn&&t.dataset.pp){c[pn.dataset.dom].people.find(x=>x.id===pn.dataset.person)[t.dataset.pp]=t.value;save(c);return}
+  if(t.dataset.domf){const [d,f]=t.dataset.domf.split("|");c[d][f]=t.value;save(c);return}
+  const rs=t.closest("[data-rs]");
+  if(rs&&t.dataset.rf){c.resources.find(x=>x.id===rs.dataset.rs)[t.dataset.rf]=t.value;save(c);return}
+  const cp=t.closest("[data-cp]");
+  if(cp&&t.dataset.cf){c.complaints.find(x=>x.id===cp.dataset.cp)[t.dataset.cf]=t.value;save(c);return}
+  const pe=t.closest("[data-pat]");
+  if(pe&&t.dataset.pf){c.patterns.find(x=>x.id===pe.dataset.pat)[t.dataset.pf]=t.value;save(c);return}
+  const pr=t.closest("[data-per]");
+  if(pr&&t.dataset.pe){c.periods.find(x=>x.id===pr.dataset.per)[t.dataset.pe]=t.value;save(c)}
+});
+main.addEventListener("change",e=>{
+  const c=cur(),t=e.target;
+  if(["fPat","fTag","fNeed","stateSel","fCp"].includes(t.id)){S[t.id]=t.value;render();return}
+  if(t.dataset.pns){const p=c.patterns.find(x=>x.id===t.closest("[data-pat]").dataset.pat);p.needs.find(n=>n.k===t.dataset.pns).s=t.value;save(c);return}
+  if(t.dataset.mon){const p=c.periods.find(x=>x.id===t.closest("[data-per]").dataset.per);if(t.value)p.label=t.value;save(c);softRender();return}
+  if(t.closest("[data-per]")||t.dataset.pf==="title"||t.dataset.cf==="title")softRender();
+});
+main.addEventListener("click",e=>{
+  const c=cur(),b=e.target.closest("button,[data-grp]");if(!b||!c)return;
+  if(b.dataset.ev){S.newTime=false;S.openCtx=null;S.openEv=b.dataset.ev;S.evTab="basic";drawer();return}
+  if(b.id==="addCp"){c.complaints.push({id:uid(),title:"主訴 "+(c.complaints.length+1),desc:""});save(c);render();return}
+  if(b.dataset.cdel){const cp=b.closest("[data-cp]").dataset.cp;if(b.dataset.confirm){c.complaints=c.complaints.filter(x=>x.id!==cp);c.patterns.forEach(p=>p.cps=p.cps.filter(x=>x!==cp));if(S.fCp===cp)S.fCp="";save(c);render()}else{b.dataset.confirm=1;b.textContent="再按一次確認"}return}
+  if(b.id==="addEv"){const ev={id:uid(),title:"",per:"",when:"",desc:"",tags:[],needs:S.fNeed?[{k:S.fNeed,s:"未確定"}]:[],pats:S.fPat&&S.fPat!=="none"?[S.fPat]:[],c:"",f:"",b:"",env:""};c.events.unshift(ev);save(c);S.openEv=ev.id;S.evTab="basic";render();setTimeout(()=>$("#e_title")?.focus(),50);return}
+  if(b.id==="addPat"){const p={id:uid(),title:"",desc:"",needs:[],cps:[],hyp:true,q1:"",q2:""};c.patterns.push(p);S.patSel=p.id;save(c);render();setTimeout(()=>main.querySelector('[data-pf="title"]')?.focus(),30);return}
+  if(b.dataset.psel){S.patSel=b.dataset.psel;render();return}
+  if(b.id==="addPer"){const p={id:uid(),parent:null,label:""};c.periods.push(p);save(c);render();focusPer(p.id);return}
+  if(b.dataset.fold){c.collapsed=b.dataset.fold==="1"?kids(c,null).filter(p=>kids(c,p.id).length).map(p=>p.id):[];save(c);keepDetails(render);return}
+  if(b.dataset.need){S.needSel=b.dataset.need;render();return}
+  if(b.dataset.lane){const k=b.dataset.lane;c.tlHidden=c.tlHidden.includes(k)?c.tlHidden.filter(x=>x!==k):[...c.tlHidden,k];save(c);keepDetails(render);return}
+  if(b.dataset.ctx){S.newTime=false;S.openCtx=b.dataset.ctx;drawer();return}
+  if(b.dataset.ctxnew){newCtx(c,b.dataset.ctxnew,"");return}
+  if(b.dataset.ctxadd){const [per,k]=b.dataset.ctxadd.split("|");newCtx(c,k==="res"?"res:"+(c.resources[0]?.id||""):k==="bio"?"bio:other":k,per);return}
+  if(b.dataset.padd){const d=b.dataset.padd;const p={id:uid(),name:"",desc:"",rel:""};c[d].people.push(p);save(c);render();main.querySelector(`[data-person="${p.id}"] input`)?.focus();return}
+  if(b.dataset.pdelp){const pn=b.closest("[data-person]");if(b.dataset.confirm){const d=pn.dataset.dom,id=pn.dataset.person;c[d].people=c[d].people.filter(x=>x.id!==id);c.ctx.forEach(v=>v.who=(v.who||[]).filter(x=>x!==id));save(c);render()}else{b.dataset.confirm=1;b.textContent="再按一次確認"}return}
+  if(b.id==="addRs"){const r={id:uid(),name:"",desc:""};c.resources.push(r);save(c);render();main.querySelector(`[data-rs="${r.id}"] input`)?.focus();return}
+  if(b.dataset.rsdel){const id=b.closest("[data-rs]").dataset.rs;if(b.dataset.confirm){c.resources=c.resources.filter(x=>x.id!==id);c.ctx=c.ctx.filter(v=>v.src!=="res:"+id);save(c);render()}else{b.dataset.confirm=1;b.textContent="再按一次確認（這類的事件也會刪除）"}return}
+  if(b.dataset.grp!==undefined){const g=b.dataset.grp;c.collapsed=c.collapsed.includes(g)?c.collapsed.filter(x=>x!==g):[...c.collapsed,g];save(c);keepDetails(render);return}
+  const pe=b.closest("[data-pat]");
+  if(pe){const p=c.patterns.find(x=>x.id===pe.dataset.pat);
+    if(b.dataset.ph){p.hyp=!p.hyp;save(c);render();return}
+    if(b.dataset.pcyc){p.cyc=p.cyc===b.dataset.pcyc?"":b.dataset.pcyc;save(c);render();return}
+    if(b.dataset.pauto){p.auto=!p.auto;save(c);render();return}
+    if(b.dataset.pn){const k=b.dataset.pn;p.needs=p.needs.some(n=>n.k===k)?p.needs.filter(n=>n.k!==k):[...p.needs,{k,s:"未確定"}];save(c);render();return}
+    if(b.dataset.pcp){const k=b.dataset.pcp;p.cps=p.cps.includes(k)?p.cps.filter(x=>x!==k):[...p.cps,k];save(c);render();return}
+    if(b.dataset.pdel){if(b.dataset.confirm){c.patterns=c.patterns.filter(x=>x!==p);c.events.forEach(ev=>ev.pats=ev.pats.filter(x=>x!==p.id));S.patSel=null;save(c);render()}else{b.dataset.confirm=1;b.textContent="再按一次確認刪除（事件會保留）"}return}
+  }
+  const pr=b.closest("[data-per]");
+  if(pr){const id=pr.dataset.per,me=c.periods.find(x=>x.id===id);
+    if(b.dataset.edt){S.edOpen.has(id)?S.edOpen.delete(id):S.edOpen.add(id);keepDetails(render);return}
+    if(b.dataset.pch){const p=insertPeriod(c,id,depthOf(c,id)===1?nextMonth(c,id):"");S.edOpen.add(id);save(c);render();focusPer(p.id);return}
+    if(b.dataset.pm){const sib=kids(c,me.parent),k=sib.indexOf(me),o=sib[k+ +b.dataset.pm];if(!o)return;const ia=c.periods.indexOf(me),ib=c.periods.indexOf(o);c.periods[ia]=o;c.periods[ib]=me;save(c);keepDetails(render);return}
+    if(b.dataset.pd){const sub=subtree(c,id);const n=c.events.filter(e=>sub.includes(e.per)).length+c.ctx.filter(v=>sub.includes(v.per)).length;
+      if((sub.length>1||n)&&!b.dataset.confirm){b.dataset.confirm=1;b.textContent=`確認刪除（含 ${sub.length-1} 段、${n} 件事件會移出時間軸）`;return}
+      c.periods=c.periods.filter(x=>!sub.includes(x.id));c.events.forEach(ev=>{if(sub.includes(ev.per))ev.per=""});c.ctx.forEach(v=>{if(sub.includes(v.per))v.per=""});c.collapsed=c.collapsed.filter(x=>!sub.includes(x));save(c);keepDetails(render);return}
+  }
+});
+/* drag & drop on timeline */
+let dragId=null;
+main.addEventListener("dragstart",e=>{const t=e.target.closest("[data-drag]");if(!t)return;dragId=t.dataset.drag;e.dataTransfer.effectAllowed="move";try{e.dataTransfer.setData("text/plain",dragId)}catch(_){}});
+main.addEventListener("dragover",e=>{const t=e.target.closest("[data-cell]");if(!t||!dragId)return;e.preventDefault();t.classList.add("over")});
+main.addEventListener("dragleave",e=>{const t=e.target.closest("[data-cell]");if(t)t.classList.remove("over")});
+main.addEventListener("drop",e=>{
+  const t=e.target.closest("[data-cell]");if(!t||!dragId)return;e.preventDefault();
+  const c=cur(),[per,lane]=t.dataset.cell.split("|");
+  if(dragId.startsWith("x:")){const v=c.ctx.find(x=>x.id===dragId.slice(2));dragId=null;if(!v)return;
+    if(lane==="ctx:"+rowOf(v.src)){v.per=per;save(c);keepDetails(render)}return}
+  if(lane.startsWith("ctx:")){dragId=null;return}
+  const ev=c.events.find(x=>x.id===dragId);dragId=null;if(!ev)return;
+  if(lane==="keep")ev.per="";
+  else{ev.per=per;if(lane==="")ev.pats=[];else if(!ev.pats.includes(lane))ev.pats=ev.pats.length>1?[...ev.pats,lane]:[lane]}
+  save(c);keepDetails(render);
+});
+
+/* drawer interactions */
+dr.addEventListener("input",e=>{
+  const c=cur(),t=e.target;if(!c)return;
+  if(S.openCtx&&t.dataset.xf&&t.tagName!=="SELECT"){const v=c.ctx.find(x=>x.id===S.openCtx);v[t.dataset.xf]=t.value;save(c);return}
+  const ev=c.events.find(x=>x.id===S.openEv);if(!ev)return;
+  if(t.dataset.ef){ev[t.dataset.ef]=t.value;save(c)}
+});
+dr.addEventListener("change",e=>{
+  const c=cur(),t=e.target;
+  if(t.id==="nt_mon"){$("#nt_label").value=t.value;return}
+  if(t.id==="nt_parent")return;
+  if(S.openCtx&&t.dataset.xf){const v=c.ctx.find(x=>x.id===S.openCtx);v[t.dataset.xf]=t.value;if(t.dataset.xf==="src")v.who=[];save(c);render();return}
+  const ev=c&&c.events.find(x=>x.id===S.openEv);if(!ev)return;
+  if(t.dataset.ns){ev.needs.find(n=>n.k===t.dataset.ns).s=t.value;save(c)}
+});
+dr.addEventListener("toggle",e=>{if(e.target.classList&&e.target.classList.contains("ce"))S.ceOpen=e.target.open},true);
+dr.addEventListener("input",e=>{if(e.target.id==="oq"){S.oq=e.target.value;const p=e.target.selectionStart;openDrawer();const i=$("#oq");i.focus();i.setSelectionRange(p,p)}});
+dr.addEventListener("click",async e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.id==="closeEv"){S.newTime=false;closeDr();return}
+  if(b.dataset.fa){await fileAction(b);return}
+  const c=cur();if(!c)return;
+  if(b.id==="doExport"){const ks=[...dr.querySelectorAll("[data-exp]:checked")].map(x=>x.dataset.exp);if(!ks.length){$("#expmsg").textContent="至少勾一個";return}
+    b.disabled=true;$("#expmsg").textContent="製作中…";const img=ks.includes("geno")?await genoPng():null;const ok=await dl((c.name||"個案")+"_個案概念化.docx",buildDocx(c,ks,img));b.disabled=false;$("#expmsg").textContent=ok?"已匯出":"";return}
+  if(b.id==="ntOpen"){S.newTime=true;drawer();$("#nt_label")?.focus();return}
+  if(b.id==="ntAdd"){const lab=$("#nt_label").value.trim()||$("#nt_mon").value;if(!lab){$("#nt_label").focus();return}
+    const p=insertPeriod(c,$("#nt_parent").value,lab);const tgt=S.openCtx?c.ctx.find(x=>x.id===S.openCtx):c.events.find(x=>x.id===S.openEv);if(tgt)tgt.per=p.id;
+    S.newTime=false;save(c);const y=dr.scrollTop;render();dr.scrollTop=y;return}
+  if(b.id==="delCase"){if(b.dataset.confirm){await remove(c);S.openIds=S.openIds.filter(x=>x!==c.id);S.cur=S.openIds[S.openIds.length-1]||null;saveOpen();closeDr()}else{b.dataset.confirm=1;b.textContent="再按一次，永久刪除「"+(c.name||"這個個案")+"」"}return}
+  if(S.openCtx){const v=c.ctx.find(x=>x.id===S.openCtx);if(!v)return;
+    if(b.id==="delCtx"){if(b.dataset.confirm){c.ctx=c.ctx.filter(x=>x!==v);save(c);closeDr()}else{b.dataset.confirm=1;b.textContent="再按一次確認"}return}
+    if(b.dataset.who){const k=b.dataset.who;v.who=(v.who||[]).includes(k)?v.who.filter(x=>x!==k):[...(v.who||[]),k];save(c);const y=dr.scrollTop;render();dr.scrollTop=y}
+    return}
+  const ev=c.events.find(x=>x.id===S.openEv);if(!ev)return;
+  if(b.id==="delEv"){if(b.dataset.confirm){c.events=c.events.filter(x=>x!==ev);save(c);closeDr()}else{b.dataset.confirm=1;b.textContent="再按一次確認"}return}
+  if(b.dataset.dt){S.evTab=b.dataset.dt;drawer();dr.scrollTop=0;return}
+  if(b.dataset.vt){S.pmTab=b.dataset.vt;drawer();return}
+  if(b.dataset.tag){const t=b.dataset.tag;ev.tags=ev.tags.includes(t)?ev.tags.filter(x=>x!==t):[...ev.tags,t]}
+  else if(b.dataset.en){const k=b.dataset.en;ev.needs=ev.needs.some(n=>n.k===k)?ev.needs.filter(n=>n.k!==k):[...ev.needs,{k,s:"未確定"}]}
+  else if(b.dataset.ep){const k=b.dataset.ep;ev.pats=ev.pats.includes(k)?ev.pats.filter(x=>x!==k):[...ev.pats,k]}
+  else if(b.id==="evNewPat"){const p={id:uid(),title:"新模式",desc:"",needs:ev.needs.map(n=>({k:n.k,s:n.s})),cps:[],hyp:true,q1:"",q2:""};c.patterns.push(p);ev.pats.push(p.id)}
+  else return;
+  save(c);const y=dr.scrollTop;render();dr.scrollTop=y;
+});
+}
+</script>
+</body>
+</html>
