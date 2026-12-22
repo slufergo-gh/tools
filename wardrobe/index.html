@@ -79,6 +79,8 @@ input[type=date]{border:1px solid var(--line);border-radius:12px;background:var(
 .bk{display:flex;align-items:center;gap:10px;background:var(--accent2);border-radius:14px;padding:10px 12px;margin:0 0 10px;font-size:14px;color:#6b4428}
 .bk span{flex:1}
 .bk button{padding:7px 12px;font-size:14px;white-space:nowrap}
+#syncBtn{font-size:14px;padding:8px 10px;white-space:nowrap}
+#syncBtn.warn{background:var(--accent2);border-color:var(--accent);color:#6b4428}
 /* 日記 */
 .cal{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px}
 .calhead{display:flex;align-items:center;gap:8px;margin-bottom:8px}
@@ -142,7 +144,7 @@ textarea{min-height:64px;resize:vertical}
 </style>
 </head>
 <body>
-<header><a class="home" href="../">‹ 工具</a><h1 id="title">電子衣櫃</h1><button id="gear" type="button">⚙</button></header>
+<header><a class="home" href="../">‹ 工具</a><h1 id="title">電子衣櫃</h1><button id="syncBtn" type="button" hidden>☁</button><button id="gear" type="button">⚙</button></header>
 <main>
   <section id="v-closet">
     <div class="bk" id="bkBar" hidden><span id="bkTxt"></span><button class="pri" id="bkBtn" type="button">備份到 iCloud</button></div>
@@ -215,10 +217,17 @@ function openDB(){return new Promise(function(res,rej){
   r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)};
 })}
 function all(store){return new Promise(function(res,rej){var q=db.transaction(store).objectStore(store).getAll();q.onsuccess=function(){res(q.result)};q.onerror=function(){rej(q.error)}})}
-function put(store,obj){return new Promise(function(res,rej){var t=db.transaction(store,'readwrite');t.objectStore(store).put(obj);t.oncomplete=res;t.onerror=function(){rej(t.error)}})}
-function del(store,id){return new Promise(function(res,rej){var t=db.transaction(store,'readwrite');t.objectStore(store).delete(id);t.oncomplete=res;t.onerror=function(){rej(t.error)}})}
+function rawPut(store,obj){return new Promise(function(res,rej){var t=db.transaction(store,'readwrite');t.objectStore(store).put(obj);t.oncomplete=res;t.onerror=function(){rej(t.error)}})}
+function rawDel(store,id){return new Promise(function(res,rej){var t=db.transaction(store,'readwrite');t.objectStore(store).delete(id);t.oncomplete=res;t.onerror=function(){rej(t.error)}})}
+/* 每次修改記時間，刪除留紀錄，給雲端同步比對新舊用 */
+function put(store,obj){if(store!=='cfg')obj.mt=Date.now();return rawPut(store,obj).then(function(){scheduleSync()})}
+function tombstone(store,id){S.cfg.tombs=(S.cfg.tombs||[]).filter(function(t){return!(t.s===store&&t.id===id)});S.cfg.tombs.push({s:store,id:id,mt:Date.now()})}
+function del(store,id){tombstone(store,id);return Promise.all([rawDel(store,id),saveCfgRaw()]).then(function(){scheduleSync()})}
 function clearAll(){return Promise.all(['items','outfits','log','cfg'].map(function(n){return new Promise(function(res){var t=db.transaction(n,'readwrite');t.objectStore(n).clear();t.oncomplete=res})}))}
-function saveCfg(){return put('cfg',{id:'cfg',cats:S.cfg.cats,lastBackup:S.cfg.lastBackup||0})}
+var savedCats='';
+function saveCfgRaw(){var j=JSON.stringify(S.cfg.cats);if(savedCats&&j!==savedCats)S.cfg.cmt=Date.now();savedCats=j;
+  return rawPut('cfg',{id:'cfg',cats:S.cfg.cats,cmt:S.cfg.cmt||0,tombs:S.cfg.tombs||[],lastBackup:S.cfg.lastBackup||0})}
+function saveCfg(){var c=S.cfg.cmt;return saveCfgRaw().then(function(){if(S.cfg.cmt!==c)scheduleSync()})}
 
 /* ---------- 穿著紀錄 ---------- */
 function logFor(d){for(var i=0;i<S.log.length;i++)if(S.log[i].id===d)return S.log[i]}
@@ -295,7 +304,7 @@ function itemCard(it,opts){
 }
 function renderBackup(){
   var lb=S.cfg.lastBackup||0,d=lb?Math.floor((Date.now()-lb)/864e5):-1;
-  var need=S.items.length&&(d<0||d>=14);
+  var need=S.items.length&&!syncOn()&&(d<0||d>=14);
   $('bkBar').hidden=!need;
   if(need)$('bkTxt').textContent=d<0?'還沒備份過。照片只在這支手機裡，換手機前要先備份。':'已經 '+d+' 天沒備份了';
 }
@@ -680,7 +689,18 @@ function editDay(ds){
 /* ---------- 設定 / 備份 ---------- */
 $('gear').onclick=function(){
   openSheet('設定',function(box,close){
-    box.appendChild(el('div','lb','備份'));
+    box.appendChild(el('div','lb','Google 雲端同步（換手機、用電腦都能接著用）'));
+    box.appendChild(el('div','note','資料存在「你自己」Google 雲端硬碟裡一個隱藏的 App 資料夾，只有登入你的 Google 帳號才讀得到；不經過 AI，也不會放到這個網站。'));
+    var cid=el('input');cid.type='text';cid.placeholder='貼上 Google 用戶端 ID（….apps.googleusercontent.com）';cid.value=gcfg().clientId||'';
+    cid.onchange=function(){gset({clientId:cid.value.trim()});drawSync()};
+    var cf=el('div','field');cf.style.marginTop='8px';cf.appendChild(cid);box.appendChild(cf);
+    var sst=el('div','note');sst.id='syncStatus';sst.style.marginTop='8px';box.appendChild(sst);
+    var sr=el('div','btnrow');sr.style.marginTop='10px';
+    var sgo=el('button','pri','連線並立即同步');sgo.onclick=function(){gset({clientId:cid.value.trim()});if(!clientId()){toast('請先貼上用戶端 ID');return}gset({on:true});doSync(true)};
+    var soff=el('button',null,'中斷連線');soff.onclick=function(){if(G.token&&window.google&&google.accounts)try{google.accounts.oauth2.revoke(G.token)}catch(e){}G.token='';gset({on:false,token:'',exp:0});setSync('');toast('已中斷，手機裡的資料還在')};
+    sr.appendChild(sgo);sr.appendChild(soff);box.appendChild(sr);
+    drawSync();
+    var bkl=el('div','lb','備份檔');bkl.style.marginTop='22px';box.appendChild(bkl);
     box.appendChild(el('div','note','照片和資料只存在這支手機的瀏覽器裡，不會上傳到任何地方（包括 AI 和這個網站）。按「匯出備份」→「儲存到檔案」→ 選 iCloud 雲碟；換手機或用電腦時，在新裝置打開這頁按「匯入備份」選那個檔案即可。'+(S.cfg.lastBackup?'上次備份：'+dstr(new Date(S.cfg.lastBackup))+'。':'')));
     var r=el('div','btnrow');
     var ex=el('button','pri','匯出備份');ex.onclick=exportData;
@@ -723,7 +743,7 @@ $('importIn').onchange=function(){
   f.text().then(function(t){
     var d=JSON.parse(t);if(d.app!=='wardrobe'||!Array.isArray(d.items))throw 0;
     var merge=S.items.length&&confirm('要「合併」到目前的衣櫃嗎？\n按「取消」會用備份檔整個取代目前的資料。');
-    var p=merge?Promise.resolve():clearAll().then(function(){S.items=[];S.outfits=[];S.log=[]});
+    var p=merge?Promise.resolve():(function(){['items','outfits','log'].forEach(function(st){S[st].forEach(function(x){tombstone(st,x.id)})});var keep=S.cfg.tombs;return clearAll().then(function(){S.items=[];S.outfits=[];S.log=[];S.cfg.tombs=keep})})();
     return p.then(function(){
       if(d.cfg&&Array.isArray(d.cfg.cats)){d.cfg.cats.forEach(function(c){if(S.cfg.cats.indexOf(c)<0)S.cfg.cats.push(c)})}
       var ps=[saveCfg()];
@@ -736,10 +756,156 @@ $('importIn').onchange=function(){
     .catch(function(){toast('這不是衣櫃備份檔')});
 };
 
+/* ---------- Google 雲端同步（資料只放在使用者自己 Google 雲端硬碟的隱藏 App 資料夾） ---------- */
+var G={token:'',exp:0,busy:false,again:false,timer:0,state:'',last:0,err:''};
+var GKEY='wardrobe-gdrive';
+var DEFAULT_CLIENT_ID='';
+function gcfg(){try{return JSON.parse(localStorage.getItem(GKEY)||'{}')}catch(e){return{}}}
+function gset(o){var c=gcfg();for(var k in o)c[k]=o[k];try{localStorage.setItem(GKEY,JSON.stringify(c))}catch(e){}}
+function clientId(){return gcfg().clientId||DEFAULT_CLIENT_ID}
+function syncOn(){return !!gcfg().on&&!!clientId()}
+(function(){var c=gcfg();if(c.token&&c.exp>Date.now()+6e4){G.token=c.token;G.exp=c.exp}G.last=c.last||0})();
+function hashStr(s){var h1=0x811c9dc5,h2=0x9747b28c;for(var i=0;i<s.length;i++){var c=s.charCodeAt(i);h1=Math.imul(h1^c,16777619);h2=Math.imul(h2^c,2246822519)}return(h1>>>0).toString(36)+(h2>>>0).toString(36)+s.length.toString(36)}
+function loadGIS(){
+  if(window.google&&google.accounts&&google.accounts.oauth2)return Promise.resolve();
+  return new Promise(function(res,rej){var s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=res;s.onerror=function(){rej(new Error('連不到 Google'))};document.head.appendChild(s)});
+}
+var tokenClient=null;
+function getToken(interactive){
+  if(G.token&&G.exp>Date.now()+6e4)return Promise.resolve(G.token);
+  if(!interactive)return Promise.reject(new Error('need-login'));
+  return loadGIS().then(function(){return new Promise(function(res,rej){
+    tokenClient=google.accounts.oauth2.initTokenClient({client_id:clientId(),scope:'https://www.googleapis.com/auth/drive.appdata',
+      callback:function(r){if(r&&r.access_token){G.token=r.access_token;G.exp=Date.now()+(r.expires_in||3600)*1000;gset({token:G.token,exp:G.exp,on:true});res(G.token)}else rej(new Error(r&&r.error||'登入失敗'))},
+      error_callback:function(e){rej(new Error(e&&e.type==='popup_closed'?'登入視窗被關掉了':'登入失敗'))}});
+    tokenClient.requestAccessToken({prompt:gcfg().consented?'':'consent'});
+  })}).then(function(t){gset({consented:true});return t});
+}
+var API='https://www.googleapis.com/drive/v3/files',UP='https://www.googleapis.com/upload/drive/v3/files';
+function gfetch(url,opt){
+  opt=opt||{};opt.headers=opt.headers||{};opt.headers.Authorization='Bearer '+G.token;
+  return fetch(url,opt).then(function(r){
+    if(r.status===401){G.token='';gset({token:'',exp:0});throw new Error('need-login')}
+    if(!r.ok)return r.text().then(function(t){throw new Error('Google 回應 '+r.status+' '+t.slice(0,120))});
+    return r;
+  });
+}
+function listFiles(){
+  var out=[];
+  function page(tok){
+    return gfetch(API+'?spaces=appDataFolder&pageSize=1000&fields=nextPageToken,files(id,name)'+(tok?'&pageToken='+encodeURIComponent(tok):'')).then(function(r){return r.json()}).then(function(j){
+      out=out.concat(j.files||[]);return j.nextPageToken?page(j.nextPageToken):out;
+    });
+  }
+  return page('');
+}
+function upload(name,blob,existingId){
+  var b='wbnd'+Math.random().toString(36).slice(2),meta=existingId?{}:{name:name,parents:['appDataFolder']};
+  var body=new Blob(['--'+b+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+JSON.stringify(meta)+'\r\n--'+b+'\r\nContent-Type: '+(blob.type||'application/octet-stream')+'\r\n\r\n',blob,'\r\n--'+b+'--']);
+  return gfetch(UP+(existingId?'/'+existingId:'')+'?uploadType=multipart&fields=id,name',{method:existingId?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:body}).then(function(r){return r.json()});
+}
+function dataToBlob(d){var p=d.split(','),m=p[0].match(/:(.*?);/)[1],bin=atob(p[1]),u=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:m})}
+function blobToData(b){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(r.result)};r.onerror=rej;r.readAsDataURL(b)})}
+function setSync(state,err){G.state=state;G.err=err||'';drawSync()}
+function drawSync(){
+  var b=$('syncBtn');if(!b)return;
+  b.hidden=!syncOn();
+  var t={busy:'☁ 同步中…',ok:'☁ ✓',login:'☁ 點我同步',err:'☁ ⚠'}[G.state]||'☁';
+  b.textContent=t;b.classList.toggle('warn',G.state==='login'||G.state==='err');
+  var st=$('syncStatus');if(st)st.textContent=syncText();
+}
+function syncText(){
+  if(!clientId())return'還沒設定 Google 用戶端 ID。';
+  if(!gcfg().on)return'尚未連線。';
+  if(G.state==='busy')return'同步中…';
+  if(G.state==='err')return'上次同步失敗：'+G.err;
+  if(G.state==='login')return'登入已過期，按「立即同步」重新登入。';
+  return G.last?'上次同步：'+new Date(G.last).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'已連線。';
+}
+function scheduleSync(){if(!syncOn()||!G.token)return;clearTimeout(G.timer);G.timer=setTimeout(function(){doSync(false)},4000)}
+function recImgKey(store,r){var d=store==='items'?r.img:r.photo;return d?'img_'+hashStr(d)+'.jpg':''}
+function strip(store,r){var o={};for(var k in r)if(k!=='img'&&k!=='photo')o[k]=r[k];var key=recImgKey(store,r);if(key)o._img=key;return o}
+function doSync(interactive){
+  if(!syncOn())return Promise.resolve();
+  if(G.busy){G.again=true;return Promise.resolve()}
+  G.busy=true;setSync('busy');
+  var files,byName={},remote=null,changed=false;
+  return getToken(interactive).then(listFiles).then(function(fs){
+    files=fs;fs.forEach(function(f){byName[f.name]=f});
+    if(!byName['wardrobe.json'])return null;
+    return gfetch(API+'/'+byName['wardrobe.json'].id+'?alt=media').then(function(r){return r.json()});
+  }).then(function(rem){
+    remote=rem||{items:[],outfits:[],log:[],tombs:[],cfg:{}};
+    // 刪除紀錄合併
+    var tomb={};
+    function addT(t){var k=t.s+'/'+t.id;if(!tomb[k]||tomb[k].mt<t.mt)tomb[k]=t}
+    (S.cfg.tombs||[]).forEach(addT);(remote.tombs||[]).forEach(addT);
+    var cut=Date.now()-180*864e5;
+    S.cfg.tombs=Object.keys(tomb).map(function(k){return tomb[k]}).filter(function(t){return t.mt>cut});
+    // 分類
+    var rc=remote.cfg||{};
+    if(rc.cats&&rc.cats.length&&(rc.cmt||0)>(S.cfg.cmt||0)){S.cfg.cats=rc.cats;S.cfg.cmt=rc.cmt;changed=true}
+    var localImg={};
+    S.items.forEach(function(r){if(r.img)localImg[recImgKey('items',r)]=r.img});
+    S.outfits.forEach(function(r){if(r.photo)localImg[recImgKey('outfits',r)]=r.photo});
+    var jobs=[],need={};
+    ['items','outfits','log'].forEach(function(store){
+      var loc={},rem={};
+      S[store].forEach(function(r){loc[r.id]=r});(remote[store]||[]).forEach(function(r){rem[r.id]=r});
+      var ids={};Object.keys(loc).concat(Object.keys(rem)).forEach(function(i){ids[i]=1});
+      var result=[];
+      Object.keys(ids).forEach(function(id){
+        var L=loc[id],R=rem[id],t=tomb[store+'/'+id];
+        var win=!L?'R':!R?'L':((R.mt||0)>(L.mt||0)?'R':'L');
+        var rec=win==='L'?L:R;
+        if(t&&t.mt>=(rec.mt||0)){if(L){changed=true;jobs.push(rawDel(store,id))}return}
+        if(win==='R'&&(!L||JSON.stringify(strip(store,L))!==JSON.stringify(R))){
+          changed=true;
+          var nr={};for(var k in R)if(k!=='_img')nr[k]=R[k];
+          var key=R._img;
+          var p=!key?Promise.resolve(''):localImg[key]?Promise.resolve(localImg[key]):byName[key]?gfetch(API+'/'+byName[key].id+'?alt=media').then(function(r){return r.blob()}).then(blobToData):Promise.resolve(L?(store==='items'?L.img:L.photo):'');
+          jobs.push(p.then(function(d){if(store==='items')nr.img=d;else if(store==='outfits'){if(d)nr.photo=d;else delete nr.photo}return rawPut(store,nr).then(function(){return nr})}));
+          result.push(nr);
+        }else{
+          result.push(L);
+          var key2=recImgKey(store,L);if(key2&&!byName[key2])need[key2]=store==='items'?L.img:L.photo;
+        }
+      });
+      S[store]=result;
+    });
+    return Promise.all(jobs).then(function(){
+      // 上傳本機才有的照片
+      var up=Object.keys(need);
+      return up.reduce(function(p,k){return p.then(function(){return upload(k,dataToBlob(need[k])).then(function(f){byName[k]=f})})},Promise.resolve());
+    });
+  }).then(function(){
+    var man={app:'wardrobe',ver:1,at:Date.now(),cfg:{cats:S.cfg.cats,cmt:S.cfg.cmt||0},tombs:S.cfg.tombs,
+      items:S.items.map(function(r){return strip('items',r)}),outfits:S.outfits.map(function(r){return strip('outfits',r)}),log:S.log.map(function(r){return strip('log',r)})};
+    var used={'wardrobe.json':1};man.items.concat(man.outfits).forEach(function(r){if(r._img)used[r._img]=1});
+    return upload('wardrobe.json',new Blob([JSON.stringify(man)],{type:'application/json'}),byName['wardrobe.json']&&byName['wardrobe.json'].id).then(function(){
+      // 清掉沒用到的舊照片
+      return Promise.all(files.filter(function(f){return !used[f.name]&&/^img_/.test(f.name)&&!f._new}).map(function(f){return gfetch(API+'/'+f.id,{method:'DELETE'}).catch(function(){})}));
+    });
+  }).then(function(){
+    return saveCfgRaw();
+  }).then(function(){
+    G.busy=false;G.last=Date.now();gset({last:G.last});setSync('ok');
+    if(changed)render();
+    if(G.again){G.again=false;return doSync(false)}
+  }).catch(function(e){
+    G.busy=false;G.again=false;
+    if(e&&e.message==='need-login'){setSync('login')}else{setSync('err',e&&e.message||'未知錯誤');if(interactive)toast('同步失敗：'+(e&&e.message||''))}
+  });
+}
+$('syncBtn').onclick=function(){doSync(true)};
+document.addEventListener('visibilitychange',function(){if(!syncOn()||!G.token)return;if(document.hidden){if(G.timer){clearTimeout(G.timer);doSync(false)}}else doSync(false)});
+
 /* ---------- 啟動 ---------- */
 openDB().then(function(d){db=d;return Promise.all([all('items'),all('outfits'),all('log'),all('cfg')])}).then(function(r){
   S.items=r[0];S.outfits=r[1];S.log=r[2];
-  var c=r[3][0];if(c&&Array.isArray(c.cats)&&c.cats.length)S.cfg.cats=c.cats;if(c&&c.lastBackup)S.cfg.lastBackup=c.lastBackup;
+  var c=r[3][0];if(c&&Array.isArray(c.cats)&&c.cats.length)S.cfg.cats=c.cats;if(c){S.cfg.lastBackup=c.lastBackup||0;S.cfg.cmt=c.cmt||0;S.cfg.tombs=c.tombs||[]}
+  savedCats=JSON.stringify(S.cfg.cats);
+  drawSync();if(syncOn())doSync(false);
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});
   render();
 }).catch(function(){document.querySelector('main').innerHTML='<div class="empty">這個瀏覽器無法儲存資料（可能是無痕模式）。</div>'});
