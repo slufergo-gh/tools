@@ -76,6 +76,9 @@ nav button.on i{filter:none;opacity:1}
 .pvbtns{position:absolute;right:8px;bottom:8px;display:flex;gap:6px}
 .pvbtns button{padding:6px 10px;font-size:14px}
 input[type=date]{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:9px 12px;font-size:16px}
+.bk{display:flex;align-items:center;gap:10px;background:var(--accent2);border-radius:14px;padding:10px 12px;margin:0 0 10px;font-size:14px;color:#6b4428}
+.bk span{flex:1}
+.bk button{padding:7px 12px;font-size:14px;white-space:nowrap}
 /* 日記 */
 .cal{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px}
 .calhead{display:flex;align-items:center;gap:8px;margin-bottom:8px}
@@ -142,6 +145,7 @@ textarea{min-height:64px;resize:vertical}
 <header><a class="home" href="../">‹ 工具</a><h1 id="title">電子衣櫃</h1><button id="gear" type="button">⚙</button></header>
 <main>
   <section id="v-closet">
+    <div class="bk" id="bkBar" hidden><span id="bkTxt"></span><button class="pri" id="bkBtn" type="button">備份到 iCloud</button></div>
     <div class="chips" id="catChips"></div>
     <div class="bar">
       <select id="fSeason" aria-label="季節"><option value="">全部季節</option></select>
@@ -214,7 +218,7 @@ function all(store){return new Promise(function(res,rej){var q=db.transaction(st
 function put(store,obj){return new Promise(function(res,rej){var t=db.transaction(store,'readwrite');t.objectStore(store).put(obj);t.oncomplete=res;t.onerror=function(){rej(t.error)}})}
 function del(store,id){return new Promise(function(res,rej){var t=db.transaction(store,'readwrite');t.objectStore(store).delete(id);t.oncomplete=res;t.onerror=function(){rej(t.error)}})}
 function clearAll(){return Promise.all(['items','outfits','log','cfg'].map(function(n){return new Promise(function(res){var t=db.transaction(n,'readwrite');t.objectStore(n).clear();t.oncomplete=res})}))}
-function saveCfg(){return put('cfg',{id:'cfg',cats:S.cfg.cats})}
+function saveCfg(){return put('cfg',{id:'cfg',cats:S.cfg.cats,lastBackup:S.cfg.lastBackup||0})}
 
 /* ---------- 穿著紀錄 ---------- */
 function logFor(d){for(var i=0;i<S.log.length;i++)if(S.log[i].id===d)return S.log[i]}
@@ -289,7 +293,16 @@ function itemCard(it,opts){
   if(opts.count){var n=looksOf(it.id).filter(function(o){return o.photo}).length;if(n)b.appendChild(el('span','cnt','📷'+n))}
   return b;
 }
+function renderBackup(){
+  var lb=S.cfg.lastBackup||0,d=lb?Math.floor((Date.now()-lb)/864e5):-1;
+  var need=S.items.length&&(d<0||d>=14);
+  $('bkBar').hidden=!need;
+  if(need)$('bkTxt').textContent=d<0?'還沒備份過。照片只在這支手機裡，換手機前要先備份。':'已經 '+d+' 天沒備份了';
+}
+$('bkBtn').onclick=function(){exportData()};
+function markBackup(){S.cfg.lastBackup=Date.now();saveCfg();renderBackup()}
 function renderCloset(){
+  renderBackup();
   var cc=$('catChips');cc.innerHTML='';
   var cats=['' ].concat(S.cfg.cats);
   S.items.forEach(function(it){if(cats.indexOf(it.cat)<0)cats.push(it.cat)});
@@ -668,7 +681,7 @@ function editDay(ds){
 $('gear').onclick=function(){
   openSheet('設定',function(box,close){
     box.appendChild(el('div','lb','備份'));
-    box.appendChild(el('div','note','照片和資料只存在這支手機的瀏覽器裡，不會上傳。換手機、清除 Safari 資料前，請先匯出備份檔，之後再匯入。'));
+    box.appendChild(el('div','note','照片和資料只存在這支手機的瀏覽器裡，不會上傳到任何地方（包括 AI 和這個網站）。按「匯出備份」→「儲存到檔案」→ 選 iCloud 雲碟；換手機或用電腦時，在新裝置打開這頁按「匯入備份」選那個檔案即可。'+(S.cfg.lastBackup?'上次備份：'+dstr(new Date(S.cfg.lastBackup))+'。':'')));
     var r=el('div','btnrow');
     var ex=el('button','pri','匯出備份');ex.onclick=exportData;
     var im=el('button',null,'匯入備份');im.onclick=function(){$('importIn').value='';$('importIn').click()};
@@ -701,8 +714,8 @@ function exportData(){
   var name='衣櫃備份-'+todayStr()+'.json';
   var file;try{file=new File([blob],name,{type:'application/json'})}catch(e){}
   if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
-    navigator.share({files:[file],title:name}).catch(function(e){if(e&&e.name!=='AbortError')download(blob,name)});
-  }else download(blob,name);
+    navigator.share({files:[file],title:name}).then(markBackup).catch(function(e){if(e&&e.name!=='AbortError'){download(blob,name);markBackup()}});
+  }else{download(blob,name);markBackup()}
 }
 function download(blob,name){var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500)}
 $('importIn').onchange=function(){
@@ -726,7 +739,7 @@ $('importIn').onchange=function(){
 /* ---------- 啟動 ---------- */
 openDB().then(function(d){db=d;return Promise.all([all('items'),all('outfits'),all('log'),all('cfg')])}).then(function(r){
   S.items=r[0];S.outfits=r[1];S.log=r[2];
-  var c=r[3][0];if(c&&Array.isArray(c.cats)&&c.cats.length)S.cfg.cats=c.cats;
+  var c=r[3][0];if(c&&Array.isArray(c.cats)&&c.cats.length)S.cfg.cats=c.cats;if(c&&c.lastBackup)S.cfg.lastBackup=c.lastBackup;
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});
   render();
 }).catch(function(){document.querySelector('main').innerHTML='<div class="empty">這個瀏覽器無法儲存資料（可能是無痕模式）。</div>'});
