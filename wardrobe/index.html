@@ -853,7 +853,7 @@ $('gear').onclick=function(){
   openSheet('設定',function(box,close){
     box.appendChild(el('div','lb','Google 雲端同步（換手機、用電腦都能接著用）'));
     box.appendChild(el('div','note','資料存在「你自己」Google 雲端硬碟裡一個隱藏的 App 資料夾，只有登入你的 Google 帳號才讀得到；不經過 AI，也不會放到這個網站。'));
-    var cid=el('input');cid.type='text';cid.placeholder='貼上 Google 用戶端 ID（….apps.googleusercontent.com）';cid.value=gcfg().clientId||'';
+    var cid=el('input');cid.type='text';cid.placeholder='已內建，不用填（要換才貼新的用戶端 ID）';cid.value=gcfg().clientId||'';
     cid.onchange=function(){gset({clientId:cid.value.trim()});drawSync()};
     var cf=el('div','field');cf.style.marginTop='8px';cf.appendChild(cid);box.appendChild(cf);
     var sst=el('div','note');sst.id='syncStatus';sst.style.marginTop='8px';box.appendChild(sst);
@@ -943,7 +943,7 @@ $('importIn').onchange=function(){
 /* ---------- Google 雲端同步（資料只放在使用者自己 Google 雲端硬碟的隱藏 App 資料夾） ---------- */
 var G={token:'',exp:0,busy:false,again:false,timer:0,state:'',last:0,err:''};
 var GKEY='wardrobe-gdrive';
-var DEFAULT_CLIENT_ID='';
+var DEFAULT_CLIENT_ID='859303595620-fc22cj4bh6fmnql9eae6hafdtrv16pdn.apps.googleusercontent.com';
 function gcfg(){try{return JSON.parse(localStorage.getItem(GKEY)||'{}')}catch(e){return{}}}
 function gset(o){var c=gcfg();for(var k in o)c[k]=o[k];try{localStorage.setItem(GKEY,JSON.stringify(c))}catch(e){}}
 function clientId(){return gcfg().clientId||DEFAULT_CLIENT_ID}
@@ -993,13 +993,15 @@ function blobToData(b){return new Promise(function(res,rej){var r=new FileReader
 function setSync(state,err){G.state=state;G.err=err||'';drawSync()}
 function drawSync(){
   var b=$('syncBtn');if(!b)return;
-  b.hidden=!syncOn();
+  b.hidden=!clientId();
+  if(!syncOn()){b.textContent='☁ 連線同步';b.classList.remove('warn');var s0=$('syncStatus');if(s0)s0.textContent=syncText();return}
   var t={busy:'☁ 同步中…',ok:'☁ ✓',login:'☁ 點我同步',err:'☁ ⚠'}[G.state]||'☁';
   b.textContent=t;b.classList.toggle('warn',G.state==='login'||G.state==='err');
   var st=$('syncStatus');if(st)st.textContent=syncText();
 }
 function syncText(){
   if(!clientId())return'還沒設定 Google 用戶端 ID。';
+  if(!gcfg().on)return'尚未連線。按「連線並立即同步」用你的 Google 帳號登入。';
   if(!gcfg().on)return'尚未連線。';
   if(G.state==='busy')return'同步中…';
   if(G.state==='err')return'上次同步失敗：'+G.err;
@@ -1081,7 +1083,7 @@ function doSync(interactive){
     if(e&&e.message==='need-login'){setSync('login')}else{setSync('err',e&&e.message||'未知錯誤');if(interactive)toast('同步失敗：'+(e&&e.message||''))}
   });
 }
-$('syncBtn').onclick=function(){doSync(true)};
+$('syncBtn').onclick=function(){if(!syncOn())gset({on:true});doSync(true)};
 document.addEventListener('visibilitychange',function(){if(!syncOn()||!G.token)return;if(document.hidden){if(G.timer){clearTimeout(G.timer);doSync(false)}}else doSync(false)});
 
 /* ---------- 啟動 ---------- */
